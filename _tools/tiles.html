@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RRR ground tiles</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+  /* Tool for picking ground tiles. Lives in _tools/, which GitHub Pages does not publish. */
+  body { padding: 24px; }
+  h1 { font-family: var(--f-display); font-size: 24px; margin-bottom: 4px; }
+  .intro { max-width: 60ch; margin-bottom: 16px; font-size: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .tile { background: #fff; }
+  .swatch { position: relative; height: 200px; background: #fff; overflow: hidden; }
+  .swatch .layer { position: absolute; inset: 0; background-repeat: repeat; filter: grayscale(1); }
+  /* a white slab over part of the swatch, like a card on the real page */
+  .swatch .slab { position: absolute; left: 24px; right: 24px; top: 60px; bottom: 60px; background: #fff; }
+  body:not(.slabs) .slab { display: none; }
+  body.colour .swatch .layer { filter: none; }
+  body.full .swatch .layer { opacity: 1 !important; }
+  .label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 4px 0; cursor: pointer; }
+  .name { flex: 1; font-weight: 700; white-space: nowrap; }
+  .label > span { white-space: nowrap; }
+  .tile.cut .swatch { outline: 4px solid var(--rec); outline-offset: -4px; }
+  .tile.cut .name { text-decoration: line-through; color: var(--rec); }
+  .out { margin-top: 24px; padding: 12px; background: #fff; font-size: 14px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Ground tiles</h1>
+<p class="intro">The tiles the site picks from, one per visit. Each swatch shows the
+tile as it appears on the page: greyscale, at its own opacity. Tick the ones to
+remove; the list at the bottom is what to send back.</p>
+
+<div class="controls">
+  <label><input type="checkbox" id="slabs" checked> white panel over it, like the page</label>
+  <label><input type="checkbox" id="colour"> original colour</label>
+  <label><input type="checkbox" id="full"> full opacity</label>
+</div>
+
+<div class="grid" id="grid"></div>
+<div class="out caps" id="out">Nothing marked to remove.</div>
+
+<script>
+(function () {
+  var grid = document.getElementById('grid');
+  var out = document.getElementById('out');
+  ['slabs', 'colour', 'full'].forEach(function (id) {
+    var box = document.getElementById(id);
+    var set = function () { document.body.classList.toggle(id, box.checked); };
+    box.addEventListener('change', set); set();
+  });
+
+  function update() {
+    var cut = [].map.call(grid.querySelectorAll('.tile.cut'), function (t) { return t.dataset.file; });
+    out.textContent = cut.length ? 'Remove (' + cut.length + '): ' + cut.join(', ') : 'Nothing marked to remove.';
+  }
+
+  // Read the live list from index.html, so this page can't drift from the site.
+  fetch('../index.html').then(function (r) { return r.text(); }).then(function (html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.getElementById('ground').dataset.tiles.split(' ').filter(Boolean).forEach(function (pair) {
+      var p = pair.split(','), file = p[0], op = p[1];
+      var name = file.replace(/^tile_/, '').replace(/\.gif$/, '').replace('_', ' / ');
+      var t = document.createElement('div');
+      t.className = 'tile frame';
+      t.dataset.file = file;
+      t.innerHTML = '<div class="swatch"><div class="layer"></div><div class="slab"></div></div>'
+        + '<label class="label"><span class="name"></span><span class="caps muted"></span>'
+        + '<span><input type="checkbox"> remove</span></label>';
+      var layer = t.querySelector('.layer');
+      layer.style.backgroundImage = 'url("../gifs/' + file + '")';
+      layer.style.opacity = op;
+      t.querySelector('.name').textContent = name;
+      t.querySelector('.caps').textContent = 'op ' + op;
+      t.querySelector('input').addEventListener('change', function (e) {
+        t.classList.toggle('cut', e.target.checked); update();
+      });
+      grid.appendChild(t);
+    });
+  });
+})();
+</script>
+</body>
+</html>

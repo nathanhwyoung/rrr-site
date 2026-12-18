@@ -1,0 +1,45 @@
+RIVERS RULE RADIO, stripped-down site - asset provenance
+
+Every file here is an unchanged copy, from rrr2/ or from ASSETS/ (each entry
+says which), taken 2026-12-18. Full provenance lives beside the originals;
+this is the short version.
+
+fonts/   (all SIL Open Font License 1.1, latin subsets, via Google Fonts)
+  syne-700.woff2           Syne 700. The station's own heading face, taken from
+                           the tokens on their Squarespace site. Wordmark only
+                           since 2026-12-18.
+  silkscreen-400.woff2     Silkscreen 400 (no italic exists; the browser slants
+                           it). Headings: NOW PLAYING, Episodes. Picked
+                           2026-12-18 in the font auditioner, replacing Syne
+                           there. From ASSETS/FONTS/families/silkscreen/.
+  courier-prime-400/700    Courier Prime. Body face; same voice as the ascii frames.
+  ibm-plex-mono-italic-700.woff2
+                           IBM Plex Mono Bold Italic (a real drawn italic).
+                           Episode titles. Picked 2026-12-18 in the font
+                           auditioner, replacing Inter. From
+                           ASSETS/FONTS/families/ibm-plex-mono/.
+  doto-var.woff2           Doto, variable 100-900 (one file, 5KB). Durations,
+                           plays, link, at 700. Picked 2026-12-18 in the font
+                           auditioner, replacing Martian Mono. From
+                           ASSETS/FONTS/families/doto/, not rrr2.
+  -> rrr2/fonts/SOURCES.txt
+
+gifs/
+  tile_*_oil.gif, tile_lattice_ink.gif
+                           Generated for this site by ASSETS/TILES/make_tiles.py
+                           (96px, 10 frames, seamless in x, y and time). The
+                           opacities in index.html's data-tiles are the values
+                           rrr2/build.py solved at TINT 42; to change ground
+                           contrast, re-solve there, don't retype by hand.
+  tower.gif                Found GeoCities gif via GifCities, search terms
+                           [antenna, radio tower]. 72x72, 5 frames.
+  -> rrr2/SOURCES.txt
+
+img/
+  rrr-logo.jpg, rrr-banner.jpg
+                           The station's own images, from riversruleradio.net's
+                           Squarespace CDN.
+  -> rrr2/img/SOURCES.txt
+
+Not hosted here: episode cover art. It loads from Mixcloud's thumbnailer at
+the URLs the API returns, so new episodes need nothing added to this folder.

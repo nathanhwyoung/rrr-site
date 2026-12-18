@@ -1,0 +1,342 @@
+/* RIVERS RULE RADIO, the stripped-down site.
+
+   rrr2's look, distilled into plain CSS with no build step: what is in this
+   file is what the browser gets. The values are rrr2's own (Tailwind's scale
+   and colours written out as numbers), so the two stay recognisably the same
+   site. rrr2's tailwind.css carries the reasoning behind each choice.
+
+   The rule that holds it together: THE CHROME IS MONOCHROME, THE CONTENT IS
+   NOT. Type, frames, panels and the ground are greyscale. The only colour on
+   the page is the cover art, plus one red that marks what is playing. */
+
+/* ---- fonts: self-hosted, latin subset, all SIL OFL ---------------------- */
+
+@font-face { font-family: "Syne"; font-weight: 700; font-display: swap;
+  src: url("fonts/syne-700.woff2") format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-weight: 400; font-display: swap;
+  src: url("fonts/courier-prime-400.woff2") format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-weight: 700; font-display: swap;
+  src: url("fonts/courier-prime-700.woff2") format("woff2"); }
+/* The episode titles, picked 2026-12-18 in the font auditioner, replacing
+   Inter. Bold italic is a real drawn face (its own static file), and it is
+   the only style the titles use, so it is the only file that ships. */
+@font-face { font-family: "IBM Plex Mono"; font-weight: 700; font-style: italic; font-display: swap;
+  src: url("fonts/ibm-plex-mono-italic-700.woff2") format("woff2"); }
+/* The headings (NOW PLAYING, Episodes), picked 2026-12-18 in the font
+   auditioner, replacing Syne. A bitmap pixel face, regular weight. It has NO
+   drawn italic: the italic is the browser slanting the regular letters, which
+   is exactly what the auditioner showed. Only the 400 file ships. */
+@font-face { font-family: "Silkscreen"; font-weight: 400; font-display: swap;
+  src: url("fonts/silkscreen-400.woff2") format("woff2"); }
+
+/* Durations, plays and the Mixcloud link, picked 2026-12-18 in the font
+   auditioner (replacing Martian Mono). A dot-matrix face, and a variable
+   font: one file covers the weight axis, 100-900, read from the file. */
+@font-face { font-family: "Doto"; font-weight: 100 900; font-display: swap;
+  src: url("fonts/doto-var.woff2") format("woff2"); }
+
+:root {
+  --ink: #0a0a0a;
+  --rec: #d92b1c;            /* the only accent: what is playing */
+  --muted: #525252;          /* neutral-600 */
+  --muted-2: #404040;        /* neutral-700 */
+  --line: #a3a3a3;           /* neutral-400 */
+  --wash: #f5f5f5;           /* neutral-100 */
+
+  --f-body: "Courier Prime", "Courier New", Courier, monospace;
+  --f-display: "Syne", "Arial Black", sans-serif;   /* the wordmark */
+  --f-head: "Silkscreen", "Courier New", monospace;  /* NOW PLAYING, Episodes */
+  --f-title: "IBM Plex Mono", ui-monospace, monospace;
+  --f-meta: "Doto", ui-monospace, monospace;
+}
+
+/* ---- a small reset ------------------------------------------------------ */
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+img, iframe { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+body {
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Small tracked-out capitals: rrr2's `text-xs uppercase tracking-[0.14em]`,
+   the texture most of the page's labels are made of. */
+.caps { font-size: 12px; line-height: 16px; text-transform: uppercase; letter-spacing: 0.14em; }
+.muted { color: var(--muted); }
+
+/* ---- ascii frames --------------------------------------------------------
+   Real characters: + - | set in Courier inside an SVG, then 9-sliced as a
+   border-image so corners land on + and the runs tile. border-width must be
+   one third of the SVG's width (36/3 = 12, 24/3 = 8) or the glyphs distort. */
+
+.frame {
+  border: 12px solid transparent;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cg fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='6' y='6'%3E%2B%3C/text%3E%3Ctext x='30' y='6'%3E%2B%3C/text%3E%3Ctext x='6' y='30'%3E%2B%3C/text%3E%3Ctext x='30' y='30'%3E%2B%3C/text%3E%3Ctext x='18' y='6'%3E-%3C/text%3E%3Ctext x='18' y='30'%3E-%3C/text%3E%3Ctext x='6' y='18'%3E%7C%3C/text%3E%3Ctext x='30' y='18'%3E%7C%3C/text%3E%3C/g%3E%3C/svg%3E") 12 repeat;
+}
+.frame-sm {
+  border: 8px solid transparent;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='11' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='4' y='4'%3E%2B%3C/text%3E%3Ctext x='20' y='4'%3E%2B%3C/text%3E%3Ctext x='4' y='20'%3E%2B%3C/text%3E%3Ctext x='20' y='20'%3E%2B%3C/text%3E%3Ctext x='12' y='4'%3E-%3C/text%3E%3Ctext x='12' y='20'%3E-%3C/text%3E%3Ctext x='4' y='12'%3E%7C%3C/text%3E%3Ctext x='20' y='12'%3E%7C%3C/text%3E%3C/g%3E%3C/svg%3E") 8 repeat;
+}
+/* A hyphen run along the top and bottom edge, for the footer. */
+.rule {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ctext x='6' y='6' fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E-%3C/text%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ctext x='6' y='6' fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E-%3C/text%3E%3C/svg%3E");
+  background-size: auto 12px;
+  background-position: 0 0, 0 100%;
+  background-repeat: repeat-x;
+  padding-block: 12px;
+}
+
+/* ---- the ground ----------------------------------------------------------
+   An animated tile behind everything, greyscaled because it is furniture.
+   app.js swaps in one of eleven at its own solved opacity; this is the
+   no-JS default. */
+
+.ground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image: url("gifs/tile_melt_oil.gif");
+  background-repeat: repeat;
+  opacity: .289;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .ground { display: none; } }
+
+.page {
+  position: relative;
+  z-index: 1;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 16px 64px;
+}
+
+/* ---- masthead ------------------------------------------------------------
+   The wordmark sits in the whitewater banner. Over moving water it needs a
+   scrim and a hard black offset to stay legible; the offset is legibility,
+   not decoration. */
+
+.masthead { padding: 40px 0 8px; text-align: center; }
+.logo-top { width: 112px; margin: 0 auto; }
+.banner { position: relative; margin-top: 12px; }
+/* The banner photo is greyscaled (2026-12-18, Nathan's call): behind the
+   wordmark it works as a backdrop, like the ground. The logos keep their
+   colour, so they are the only colour in the masthead. */
+.banner-img { width: 100%; height: 128px; object-fit: cover; filter: grayscale(1); }
+.scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .4); }
+/* A subtle blue over the greyscale photo (2026-12-18, picked from 20/35/50%).
+   mix-blend-mode: color takes the blue's hue and saturation and keeps the
+   photo's brightness, so the wordmark's contrast is unchanged (measured: same
+   mean luminance with and without it). Sits under the logos and the name,
+   which come later in the markup. */
+.tint { position: absolute; inset: 0; background: #3d7fe0; mix-blend-mode: color; opacity: .2; }
+.logo-flank { display: none; }
+.wordmark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 6.5vw, 3.6rem);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: #fff;
+}
+/* The name is three stacked copies so each job has its own layer. The black
+   offset sits at the bottom and is still: it is legibility over moving water,
+   not decoration. The mint outline sits in the middle and wobbles through the
+   #melt filter in index.html. The white letters on top are still, so the name
+   is never harder to read than it was.
+
+   Mint because it is the true opposite of the logo's pink (#f8b8eb, hue 312;
+   #4cf06d is hue 132). Picked 2026-12-18 from a trial of cyan, sky blue, blue
+   and mint.
+
+   The stroke is drawn centred on the letter edge and the white copy covers
+   its inner half, so a stroke of 2px shows as a 1px outline (was 1.5px until
+   later on 2026-12-18). */
+.wm-shadow { color: var(--ink); transform: translate(3px, 3px); }
+.wm-outline {
+  color: transparent;
+  -webkit-text-stroke: 2px #4cf06d;
+  filter: url(#melt);
+}
+@media (prefers-reduced-motion: reduce) { .wm-outline { filter: none; } }
+@media (min-width: 640px) {
+  .logo-top { width: 128px; }
+  .banner-img { height: 176px; }
+}
+/* On wide screens the mark leaves the top and flanks the name: two
+   transmitters with the station between them. */
+@media (min-width: 1024px) {
+  .logo-top { display: none; }
+  .banner { margin-top: 0; }
+  .logo-flank { display: block; position: absolute; top: 50%; width: 112px; transform: translateY(-50%); }
+  .logo-left { left: 16px; }
+  .logo-right { right: 16px; }
+  .wordmark { padding: 0 176px; }
+}
+
+/* ---- the deck ------------------------------------------------------------
+   The real Mixcloud widget. Nothing here is a mockup: if the frame is empty,
+   no audio is being claimed. The widget is a cross-origin iframe, so no CSS
+   reaches inside it; the one lever is a filter on the element, which brings
+   it into line with the monochrome chrome. */
+
+.deck {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 24px 0 32px;
+  padding: 8px;
+  background: #fff;
+}
+.deck-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.deck-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--f-head);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: uppercase;
+}
+.btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted-2);
+}
+.btn:hover { color: var(--ink); }
+.deck-idle {
+  padding: 4px 0;
+  font-size: 14px;
+  line-height: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+/* The row is 76px so an 8px frame on each side leaves the widget its usual
+   60px. The towers match the row. */
+.deck-player { display: flex; align-items: center; gap: 8px; }
+.tower { width: 76px; height: 76px; flex-shrink: 0; image-rendering: pixelated; }
+.deck-frame { flex: 1; min-width: 0; height: 76px; filter: grayscale(1) contrast(1.08); }
+@media (max-width: 559px) { .tower { display: none; } }
+
+/* ---- the archive ---------------------------------------------------------- */
+
+.archive-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.archive-name { font-family: var(--f-head); font-weight: 400; font-style: italic; font-size: 18px; line-height: 28px; }
+#archive-count { font-size: 14px; line-height: 20px; color: var(--muted-2); }
+.archive { display: grid; gap: 8px; }
+.archive-status { padding: 16px 12px; background: #fff; }
+
+/* One episode. Cover | title block | duration column. */
+.show {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.show-cover { width: 112px; height: 112px; object-fit: cover; }
+.show-body { min-width: 0; }
+.show-title { margin: 4px 0; font-size: 18px; line-height: 1.25; }
+/* The title is a button so the card can be played from the keyboard; it
+   looks like a heading. */
+.show-play {
+  text-align: left;
+  font-family: var(--f-title);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.155em;
+  overflow-wrap: anywhere;
+}
+.show-play:focus-visible { outline: 2px solid var(--rec); outline-offset: 2px; }
+.show-date { font-size: 14px; line-height: 20px; letter-spacing: 0.025em; color: var(--muted); }
+.show-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tag { padding: 2px 6px; border: 1px dashed var(--line); }
+
+/* The right-hand column. The duration is a reversed chip at the top; plays
+   and the Mixcloud link sit at the bottom, pushed there by the auto margin.
+   This has to be a flex column for that to work: in grid an auto margin only
+   moves an item inside its own content-sized track. */
+.show-side { display: flex; flex-direction: column; align-self: stretch; gap: 4px; text-align: right; }
+.show-dur {
+  width: fit-content;
+  margin-left: auto;
+  padding: 2px 6px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--f-meta);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 24px;
+}
+.show-meta { font-family: var(--f-meta); font-weight: 700; font-size: 11px; line-height: 16px; color: var(--muted); }
+.show-plays { margin-top: auto; }
+.show-meta a:hover { color: var(--ink); }
+
+/* Hovering inverts the card, frame included (a border-image's colour is baked
+   into the SVG, so a filter is the only way to flip it). The second rule is
+   not a duplicate: filters compose, so the cover is inverted back to itself
+   and keeps its real colour. */
+.show:hover { filter: invert(1); }
+.show:hover img { filter: invert(1); }
+
+/* The playing card: a red copy of the frame, and a grey wash. */
+.show.playing {
+  background: var(--wash);
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cg fill='%23d92b1c' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='6' y='6'%3E%2B%3C/text%3E%3Ctext x='30' y='6'%3E%2B%3C/text%3E%3Ctext x='6' y='30'%3E%2B%3C/text%3E%3Ctext x='30' y='30'%3E%2B%3C/text%3E%3Ctext x='18' y='6'%3E-%3C/text%3E%3Ctext x='18' y='30'%3E-%3C/text%3E%3Ctext x='6' y='18'%3E%7C%3C/text%3E%3Ctext x='30' y='18'%3E%7C%3C/text%3E%3C/g%3E%3C/svg%3E") 12 repeat;
+}
+
+/* Phones: a smaller cover, and the duration column drops under the title so
+   the title keeps a usable width. */
+@media (max-width: 559px) {
+  .show { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .show-cover { width: 72px; height: 72px; }
+  .show-title { font-size: 16px; }
+  .show-side { grid-column: 2; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; text-align: left; }
+  .show-dur { margin-left: 0; font-size: 14px; line-height: 20px; }
+  .show-plays { margin-top: 0; }
+}
+
+/* ---- footer -------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 28px;
+  margin-top: 40px;
+  padding-inline: 12px;
+  background-color: #fff;
+  font-size: 14px;
+  line-height: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.footer a { text-decoration: none; padding: 8px 0; }
+.footer a:hover { text-decoration: underline; }
+/* The email keeps its real case so it reads as an address you can type. */
+.footer a[href^="mailto"] { text-transform: none; letter-spacing: 0.04em; }

@@ -1,0 +1,11 @@
+{
+  "name": "rrr-site",
+  "private": true,
+  "description": "Rivers Rule Radio, stripped-down static site. No build step; node is only for the tests.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.1"
+  }
+}

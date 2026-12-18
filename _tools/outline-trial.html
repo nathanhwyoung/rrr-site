@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RRR wordmark outline trial</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+  /* Tool: trying an animated coloured outline on the wordmark.
+     Lives in _tools/, which GitHub Pages does not publish. */
+  :root { --oc: #4cd5f0; --ow: 3px; --speed: 8s; }
+
+  /* The wordmark becomes three stacked copies of the same text, so each job
+     gets its own layer: the black offset shadow at the bottom (still), the
+     coloured outline in the middle (the part that moves), the white letters
+     on top (still, so the name never gets harder to read). */
+  .wordmark.wm-top { text-shadow: none; }
+  .wordmark.wm-shadow { color: var(--ink); transform: translate(3px, 3px); text-shadow: none; }
+  .wordmark.wm-outline {
+    color: transparent;
+    -webkit-text-stroke: calc(var(--ow) * 2) var(--oc);
+    text-shadow: none;
+  }
+  body.m-none .wm-outline { display: none; }
+  body.m-melt .wm-outline { filter: url(#melt); }
+  body.m-drift .wm-outline { animation: drift var(--speed) ease-in-out infinite; }
+  body.m-glow .wm-outline { animation: glow var(--speed) ease-in-out infinite; }
+
+  /* drift: the outline slides a couple of pixels around the letters, slowly */
+  @keyframes drift {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(2px, -1.5px); }
+    50% { transform: translate(0, -2.5px); }
+    75% { transform: translate(-2px, -1px); }
+  }
+  /* glow: the outline softens into a halo and back */
+  @keyframes glow {
+    0%, 100% { filter: blur(0); opacity: 1; }
+    50% { filter: blur(3px); opacity: .55; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wm-outline { animation: none !important; filter: none !important; }
+  }
+
+  .panel {
+    position: relative; z-index: 5;
+    max-width: 72rem; margin: 24px auto 0; padding: 16px;
+    background: #fff; font-size: 14px;
+    display: grid; gap: 14px;
+  }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .row > b { width: 7rem; text-transform: uppercase; letter-spacing: .14em; font-size: 12px; }
+  .sw { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .sw i { width: 22px; height: 22px; display: inline-block; border: 1px solid var(--ink); }
+  input[type=range] { width: 180px; }
+  .readout { padding: 10px; background: var(--wash); font-size: 13px; }
+  .note { color: var(--muted); font-size: 13px; max-width: 75ch; }
+</style>
+</head>
+<body class="m-melt">
+
+<!-- The wobble for "melt": a noise field that slowly changes scale, used to
+     push the outline's pixels around by a few px. Same idea as the generated
+     ground tiles, which are animated noise too. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="melt" x="-5%" y="-40%" width="110%" height="180%">
+    <feTurbulence id="noise" type="fractalNoise" baseFrequency="0.015 0.05" numOctaves="2" seed="4">
+      <animate id="noise-anim" attributeName="baseFrequency" dur="8s"
+               values="0.015 0.05; 0.025 0.035; 0.015 0.05" repeatCount="indefinite"/>
+    </feTurbulence>
+    <feDisplacementMap id="disp" in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="ground" style="background-image:url('../gifs/tile_melt_oil.gif');opacity:.289"></div>
+
+<div class="page">
+  <header class="masthead">
+    <img src="../img/rrr-logo.jpg" alt="" class="logo-top">
+    <div class="banner frame">
+      <img src="../img/rrr-banner.jpg" alt="" class="banner-img">
+      <div class="scrim"></div>
+      <img src="../img/rrr-logo.jpg" alt="" class="logo-flank logo-left">
+      <img src="../img/rrr-logo.jpg" alt="" class="logo-flank logo-right">
+      <div class="wordmark wm-shadow" aria-hidden="true">Rivers Rule Radio</div>
+      <div class="wordmark wm-outline" aria-hidden="true">Rivers Rule Radio</div>
+      <h1 class="wordmark wm-top">Rivers Rule Radio</h1>
+    </div>
+  </header>
+</div>
+
+<div class="panel frame">
+  <div class="row"><b>colour</b>
+    <label class="sw"><input type="radio" name="c" value="#4cd5f0" checked><i style="background:#4cd5f0"></i>cyan</label>
+    <label class="sw"><input type="radio" name="c" value="#4cacf0"><i style="background:#4cacf0"></i>sky blue</label>
+    <label class="sw"><input type="radio" name="c" value="#4c83f0"><i style="background:#4c83f0"></i>blue</label>
+    <label class="sw"><input type="radio" name="c" value="#4cf06d"><i style="background:#4cf06d"></i>mint (true opposite of the pink)</label>
+    <label class="sw"><input type="color" id="custom" value="#4cd5f0"> other</label>
+  </div>
+  <div class="row"><b>motion</b>
+    <label><input type="radio" name="m" value="melt" checked> melt (wobbles, like the tiles)</label>
+    <label><input type="radio" name="m" value="drift"> drift (slides around)</label>
+    <label><input type="radio" name="m" value="glow"> glow (breathes)</label>
+    <label><input type="radio" name="m" value="still"> still</label>
+    <label><input type="radio" name="m" value="none"> no outline</label>
+  </div>
+  <div class="row"><b>thickness</b><input type="range" id="ow" min="1" max="6" step="0.5" value="3"><span id="ow-v"></span></div>
+  <div class="row"><b>wobble</b><input type="range" id="sc" min="1" max="14" step="1" value="5"><span id="sc-v"></span><span class="note">(melt only)</span></div>
+  <div class="row"><b>speed</b><input type="range" id="sp" min="2" max="20" step="1" value="8"><span id="sp-v"></span><span class="note">seconds per cycle; higher is slower</span></div>
+  <div class="readout" id="readout"></div>
+  <p class="note">Tell me the line above and I'll put that version on the site. If you use Safari, check melt there too: animated SVG filters on page elements are the part most likely to behave differently between browsers.</p>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement.style, body = document.body;
+  var state = { colour: 'cyan #4cd5f0', motion: 'melt' };
+  function readout() {
+    document.getElementById('readout').textContent =
+      'colour ' + state.colour + ' · motion ' + state.motion
+      + ' · thickness ' + document.getElementById('ow').value + 'px'
+      + (state.motion === 'melt' ? ' · wobble ' + document.getElementById('sc').value : '')
+      + (/melt|drift|glow/.test(state.motion) ? ' · speed ' + document.getElementById('sp').value + 's' : '');
+  }
+  [].forEach.call(document.querySelectorAll('input[name=c]'), function (r) {
+    r.addEventListener('change', function () {
+      root.setProperty('--oc', r.value);
+      state.colour = r.parentNode.textContent.trim().split(' (')[0] + ' ' + r.value; readout();
+    });
+  });
+  document.getElementById('custom').addEventListener('input', function (e) {
+    [].forEach.call(document.querySelectorAll('input[name=c]'), function (r) { r.checked = false; });
+    root.setProperty('--oc', e.target.value); state.colour = 'other ' + e.target.value; readout();
+  });
+  [].forEach.call(document.querySelectorAll('input[name=m]'), function (r) {
+    r.addEventListener('change', function () {
+      body.className = body.className.replace(/\bm-\w+/g, '').trim() + ' m-' + r.value;
+      state.motion = r.value; readout();
+    });
+  });
+  function slider(id, unit, fn) {
+    var el = document.getElementById(id), v = document.getElementById(id + '-v');
+    var set = function () { v.textContent = el.value + unit; fn(el.value); readout(); };
+    el.addEventListener('input', set); set();
+  }
+  slider('ow', 'px', function (x) { root.setProperty('--ow', x + 'px'); });
+  slider('sc', '', function (x) { document.getElementById('disp').setAttribute('scale', x); });
+  slider('sp', 's', function (x) {
+    root.setProperty('--speed', x + 's');
+    document.getElementById('noise-anim').setAttribute('dur', x + 's');
+  });
+})();
+</script>
+</body>
+</html>
