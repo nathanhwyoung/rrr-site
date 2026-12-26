@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Tool: try Sam and his kayak in different places on the real site. It shows
+     the site in a frame and adds the kayak inside it, so the site's own files
+     don't change. Needs the local server. -->
+<meta charset="utf-8">
+<title>Where does Sam go?</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #888; font: 14px "Courier New", monospace; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #000; }
+  button { font: inherit; padding: 6px 10px; border: 1px solid #fff; background: #000; color: #fff; cursor: pointer; }
+  button.on { background: #fff; color: #000; }
+  iframe { flex: 1; width: 100%; margin: 0 auto; border: 0; background: #fff; }
+  iframe.phone { width: 390px; }
+</style>
+<nav></nav>
+<iframe src="../index.html" title="The site"></iframe>
+<script>
+  // Each place: its name, where the kayak goes, and the CSS it needs there. He
+  // faces left, so he always paddles from right to left.
+  const PLACES = [
+    { name: '1 paddling through the banner',
+      put: (doc, kayak) => doc.querySelector('.tint').after(kayak),
+      css: `.banner { overflow: hidden; }
+            .kayak { bottom: 6px; animation: paddle 45s linear infinite; }
+            @keyframes paddle { from { left: 100%; } to { left: -150px; } }` },
+    { name: '2 across the background',
+      put: (doc, kayak) => doc.getElementById('ground').after(kayak),
+      css: `.kayak { position: fixed; z-index: 0; top: 60%; animation: paddle 60s linear infinite; }
+            @keyframes paddle { from { left: 100%; } to { left: -150px; } }` },
+    { name: '3 floating on the player',
+      put: (doc, kayak) => doc.getElementById('deck').append(kayak),
+      css: '.kayak { right: 90px; bottom: calc(100% + 1px); } @media (max-width: 639px) { .kayak { right: 8px; width: 96px; } .deck { margin-top: 48px; } }' },
+    { name: '4 floating on the footer',
+      put: (doc, kayak) => doc.querySelector('.footer').append(kayak),
+      css: '.footer { position: relative; margin-top: 100px; } .kayak { left: 50%; margin-left: -72px; bottom: calc(100% - 12px); }',
+      atBottom: true },
+  ];
+  const nav = document.querySelector('nav'), site = document.querySelector('iframe');
+  let current = 0;
+
+  function show(index) {
+    current = index;
+    const doc = site.contentDocument, place = PLACES[index];
+    let style = doc.getElementById('trial'), kayak = doc.querySelector('.kayak');
+    if (!style) { style = doc.createElement('style'); style.id = 'trial'; doc.head.append(style); }
+    if (!kayak) { kayak = doc.createElement('img'); kayak.className = 'kayak'; kayak.alt = ''; kayak.src = '_tools/img/sam-kayak-bob.gif'; }
+    style.textContent = '.kayak { position: absolute; width: 144px; height: auto; max-width: none; image-rendering: pixelated; pointer-events: none; }' + place.css;
+    place.put(doc, kayak);
+    site.contentWindow.scrollTo(0, place.atBottom ? doc.documentElement.scrollHeight : 0);
+    [...nav.children].forEach((button, i) => button.classList.toggle('on', i === index));
+  }
+
+  PLACES.forEach((place, i) => {
+    const button = document.createElement('button');
+    button.textContent = place.name;
+    button.onclick = () => show(i);
+    nav.append(button);
+  });
+  const phone = document.createElement('button');
+  phone.textContent = 'phone size';
+  phone.onclick = () => { phone.style.outline = site.classList.toggle('phone') ? '2px solid #4cf06d' : ''; show(current); };
+  nav.append(phone);
+  site.onload = () => show(current);
+  onkeydown = (event) => { if (PLACES[event.key - 1]) show(event.key - 1); };
+</script>
+</html>

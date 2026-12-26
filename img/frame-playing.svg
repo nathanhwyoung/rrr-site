@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36">
+  <!-- The red border around the episode that is playing.
+       It looks like typed characters: + in the corners, - along the top and
+       bottom, | down the sides. They are drawn as thin boxes instead of real
+       text, because phones and computers place text at different heights, and
+       the border would sit crooked. site.css cuts this into a 3 by 3 grid and
+       repeats the edges to fit any box. -->
+  <g fill="#d92b1c">
+    <!-- + top left -->
+    <rect x="2" y="5.3" width="7.3" height="0.7"/>
+    <rect x="5.3" y="2" width="0.7" height="7.3"/>
+    <!-- + top right -->
+    <rect x="26.7" y="5.3" width="7.3" height="0.7"/>
+    <rect x="30" y="2" width="0.7" height="7.3"/>
+    <!-- + bottom left -->
+    <rect x="2" y="30" width="7.3" height="0.7"/>
+    <rect x="5.3" y="26.7" width="0.7" height="7.3"/>
+    <!-- + bottom right -->
+    <rect x="26.7" y="30" width="7.3" height="0.7"/>
+    <rect x="30" y="26.7" width="0.7" height="7.3"/>
+    <!-- - top and bottom -->
+    <rect x="14.65" y="5.05" width="6.7" height="0.95"/>
+    <rect x="14.65" y="30" width="6.7" height="0.95"/>
+    <!-- | left and right -->
+    <rect x="5.3" y="12.25" width="0.7" height="11.5"/>
+    <rect x="30" y="12.25" width="0.7" height="11.5"/>
+  </g>
+</svg>

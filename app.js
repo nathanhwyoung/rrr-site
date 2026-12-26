@@ -1,168 +1,383 @@
-/* RIVERS RULE RADIO, the stripped-down site.
+/* RIVERS RULE RADIO: everything on the page that moves or changes.
 
-   On each visit: pick a ground tile, ask Mixcloud's API for every episode,
-   draw a card for each, and load the real Mixcloud widget when one is picked.
-   Nothing is stored here, so a new upload to Mixcloud appears on the next page
-   load with nobody touching this site.
+   What happens on each visit:
+     1. Pick one background tile at random (the list is in tiles.js).
+     2. Ask Mixcloud for every episode, and draw a card for each one.
+     3. When a visitor picks an episode, load Mixcloud's own player.
+     4. Once in a while, a kayaker paddles by.
 
-   Everything from the API is put on the page with textContent or as an
-   attribute, never as HTML, so an episode title cannot inject markup. */
+   No episodes are stored on this site. A new upload to Mixcloud shows up here
+   the next time someone loads the page.
 
-(function () {
-  'use strict';
+   This file is in the same order: settings, small helpers, episodes, player,
+   background, kayaker, and at the bottom, the part that starts it all. */
 
-  var API = 'https://api.mixcloud.com/RiversRuleRadio/cloudcasts/?limit=100';
-  var WIDGET = 'https://player-widget.mixcloud.com/widget/iframe/'
-    + '?hide_cover=1&hide_artwork=1&light=1&mini=1&feed=';
-  var PROFILE = 'https://www.mixcloud.com/RiversRuleRadio/';
-  var MAX_PAGES = 50;   // 100 per page: a guard against a paging loop, not a limit
-  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+'use strict';
+
+
+/* ---- Settings ------------------------------------------------------------ */
+
+const MIXCLOUD_PROFILE = 'https://www.mixcloud.com/RiversRuleRadio/';
+
+// Mixcloud's public list of episodes. It needs no password or key, and gives
+// at most 100 episodes at a time.
+const EPISODES_URL = 'https://api.mixcloud.com/RiversRuleRadio/cloudcasts/?limit=100';
+
+// Mixcloud's player. The options ask for the small, light version with no
+// artwork. The episode to play is added to the end.
+const PLAYER_URL = 'https://player-widget.mixcloud.com/widget/iframe/'
+  + '?hide_cover=1&hide_artwork=1&light=1&mini=1&feed=';
+
+// Stop asking for more episodes after this many batches of 100. The station is
+// nowhere near this; it only prevents an endless loop if Mixcloud misbehaves.
+const MAX_BATCHES = 50;
+
+const MAX_TAGS_PER_CARD = 4;
+
+// How long the kayaker stays away, in minutes. Each wait is a random length
+// between the two numbers. The first is for his first visit after the page loads.
+const FIRST_KAYAKER_WAIT = [0.5, 3];
+const KAYAKER_WAIT = [5, 12];
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
                 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-  /* 3511 seconds -> "59 min"; 5400 -> "1:30". Same rule as rrr2's build.py. */
-  function hhmm(seconds) {
-    if (!seconds) return '';
-    var mins = Math.round(seconds / 60);
-    var h = Math.floor(mins / 60), m = mins % 60;
-    return h ? h + ':' + (m < 10 ? '0' : '') + m : m + ' min';
+
+/* ---- Small helpers ------------------------------------------------------- */
+
+/* Turn a length in seconds into something short to read:
+   3511 becomes "59 min", 5400 becomes "1:30". */
+function formatDuration(seconds) {
+  if (!seconds) return '';
+
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  if (hours === 0) return `${minutes} min`;
+  return `${hours}:${String(minutes).padStart(2, '0')}`;
+}
+
+/* Turn Mixcloud's "2026-07-30T18:02:11Z" into "30 JUL 26".
+
+   This reads the date straight out of the text. JavaScript's own Date would
+   convert it to the visitor's time zone, which can move it by a day. */
+function formatDate(timestamp) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(timestamp || '');
+  if (!match) return '';
+
+  const [, year, month, day] = match;
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year.slice(2)}`;
+}
+
+/* "1 play", "25 plays". */
+function countOf(number, word) {
+  return `${number} ${word}${number === 1 ? '' : 's'}`;
+}
+
+/* Make an HTML element with a class and some text (both optional).
+
+   The text goes in as plain text, never as HTML. Episode titles come from
+   outside this site, so this stops a title from adding code to the page. */
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+
+/* ---- Episodes: get them from Mixcloud ------------------------------------ */
+
+/* Get every episode, newest first.
+
+   Mixcloud sends them in batches. Each batch includes the address of the next
+   one, so keep following those until there are no more. */
+async function fetchEpisodes() {
+  const episodes = [];
+  let nextUrl = EPISODES_URL;
+
+  for (let batch = 1; nextUrl && batch <= MAX_BATCHES; batch++) {
+    const response = await fetch(nextUrl);
+    if (!response.ok) throw new Error(`Mixcloud answered ${response.status}`);
+
+    const result = await response.json();
+    episodes.push(...(result.data || []));
+    nextUrl = result.paging && result.paging.next;
   }
 
-  /* "2026-07-30T18:02:11Z" -> "30 JUL 26". Reads the date straight off the
-     string (the UTC day, as build.py did) rather than through Date, so the
-     visitor's time zone cannot shift it by a day. */
-  function pretty(iso) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-    if (!m) return '';
-    return (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1].slice(2);
+  return episodes;
+}
+
+
+/* ---- Episodes: draw them ------------------------------------------------- */
+
+/* Build the card for one episode. It has three parts, side by side:
+
+     cover  |  title, date, tags  |  length, plays, Mixcloud link          */
+function makeCard(episode) {
+  const card = makeElement('article', 'show frame');
+  card.dataset.feed = episode.key;   // Mixcloud's name for it; the player needs this
+
+  card.append(
+    makeCover(episode),
+    makeCardBody(episode),
+    makeCardSide(episode),
+  );
+  return card;
+}
+
+function makeCover(episode) {
+  const pictures = episode.pictures || {};
+
+  const cover = makeElement('img', 'show-cover');
+  cover.loading = 'lazy';   // wait to download it until it's nearly on screen
+  cover.alt = '';           // decorative: the title beside it says what it is
+  cover.src = pictures['320wx320h'] || pictures.large || '';
+  return cover;
+}
+
+function makeCardBody(episode) {
+  const body = makeElement('div', 'show-body');
+
+  // The title is a real button, so an episode can be played from the keyboard.
+  const title = makeElement('h3', 'show-title');
+  const playButton = makeElement('button', 'show-play', episode.name);
+  playButton.type = 'button';
+  title.append(playButton);
+
+  body.append(title, makeElement('div', 'show-date', formatDate(episode.created_time)));
+
+  const tags = (episode.tags || []).slice(0, MAX_TAGS_PER_CARD);
+  if (tags.length > 0) {
+    const tagRow = makeElement('div', 'show-tags');
+    for (const tag of tags) tagRow.append(makeElement('span', 'tag caps muted', tag.name));
+    body.append(tagRow);
   }
 
-  /* Every episode, newest first, following Mixcloud's `paging.next` links. */
-  function fetchAll(fetchImpl) {
-    var all = [];
-    function page(url, n) {
-      return fetchImpl(url).then(function (r) {
-        if (!r.ok) throw new Error('Mixcloud answered ' + r.status);
-        return r.json();
-      }).then(function (d) {
-        all = all.concat(d.data || []);
-        var next = d.paging && d.paging.next;
-        return next && n < MAX_PAGES ? page(next, n + 1) : all;
-      });
+  return body;
+}
+
+function makeCardSide(episode) {
+  const side = makeElement('div', 'show-side');
+
+  const link = makeElement('a', 'show-meta', 'mixcloud →');
+  link.href = episode.url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+
+  side.append(
+    makeElement('span', 'show-dur', formatDuration(episode.audio_length)),
+    makeElement('span', 'show-meta show-plays', countOf(episode.play_count || 0, 'play')),
+    link,
+  );
+  return side;
+}
+
+/* Fill the page with every episode, or explain what went wrong. */
+async function showEpisodes() {
+  const archive = document.getElementById('archive');
+  const count = document.getElementById('archive-count');
+
+  try {
+    const episodes = await fetchEpisodes();
+    archive.replaceChildren(...episodes.map(makeCard));   // replaces "Tuning in..."
+    count.textContent = countOf(episodes.length, 'episode');
+  } catch (error) {
+    console.error(error);
+
+    const link = makeElement('a', '', 'Mixcloud');
+    link.href = MIXCLOUD_PROFILE;
+
+    const message = makeElement('p', 'archive-status caps muted');
+    message.append('Couldn’t reach Mixcloud just now. Every show is on ', link, '.');
+    archive.replaceChildren(message);
+  }
+}
+
+
+/* ---- The player ---------------------------------------------------------- */
+
+function setUpPlayer() {
+  const archive = document.getElementById('archive');
+  const player = document.getElementById('deck-player');       // the row that holds the player
+  const playerFrame = document.getElementById('deck-frame');   // Mixcloud's player itself
+  const idleMessage = document.getElementById('deck-idle');    // "Dead air"
+  const stopButton = document.getElementById('deck-stop');
+
+  /* Give one card the red "playing" frame, and take it off the others. */
+  function markAsPlaying(playingCard) {
+    for (const card of archive.querySelectorAll('.show')) {
+      card.classList.toggle('playing', card === playingCard);
     }
-    return page(API, 1);
   }
 
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
+  function play(card) {
+    markAsPlaying(card);
+    playerFrame.src = PLAYER_URL + encodeURIComponent(card.dataset.feed);
+    player.hidden = false;
+    idleMessage.hidden = true;
   }
 
-  function card(x) {
-    var a = el('article', 'show frame');
-    a.dataset.feed = x.key;
-
-    var pics = x.pictures || {};
-    var img = el('img', 'show-cover');
-    img.loading = 'lazy';
-    img.alt = '';
-    img.src = pics['320wx320h'] || pics.large || '';
-    a.appendChild(img);
-
-    var body = el('div', 'show-body');
-    var h3 = el('h3', 'show-title');
-    var play = el('button', 'show-play', x.name);
-    play.type = 'button';
-    h3.appendChild(play);
-    body.appendChild(h3);
-    body.appendChild(el('div', 'show-date', pretty(x.created_time)));
-    var tags = el('div', 'show-tags');
-    (x.tags || []).slice(0, 4).forEach(function (t) {
-      tags.appendChild(el('span', 'tag caps muted', t.name));
-    });
-    if (tags.children.length) body.appendChild(tags);
-    a.appendChild(body);
-
-    var side = el('div', 'show-side');
-    side.appendChild(el('span', 'show-dur', hhmm(x.audio_length)));
-    var n = x.play_count || 0;
-    side.appendChild(el('span', 'show-meta show-plays', n + (n === 1 ? ' play' : ' plays')));
-    var link = el('a', 'show-meta', 'mixcloud →');
-    link.href = x.url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    side.appendChild(link);
-    a.appendChild(side);
-    return a;
+  function stop() {
+    markAsPlaying(null);
+    playerFrame.src = 'about:blank';   // unloading the player is what stops the sound
+    player.hidden = true;
+    idleMessage.hidden = false;
   }
 
-  function init() {
-    var ground = document.getElementById('ground');
-    var archive = document.getElementById('archive');
-    var count = document.getElementById('archive-count');
-    var frame = document.getElementById('deck-frame');
-    var player = document.getElementById('deck-player');
-    var idle = document.getElementById('deck-idle');
+  stopButton.addEventListener('click', stop);
 
-    // One ground per visit, at the opacity solved for that tile.
-    var tiles = (ground && ground.dataset.tiles || '').split(' ').filter(Boolean);
-    if (tiles.length) {
-      var pick = tiles[Math.floor(Math.random() * tiles.length)].split(',');
-      ground.style.backgroundImage = 'url("gifs/' + pick[0] + '")';
-      ground.style.opacity = pick[1];
-    }
+  // Clicking anywhere on a card plays it, except on its Mixcloud link. One
+  // listener on the whole list covers every card, including ones added later.
+  archive.addEventListener('click', (event) => {
+    if (event.target.closest('a')) return;
 
-    function mark(show) {
-      [].forEach.call(archive.querySelectorAll('.show'), function (s) {
-        s.classList.toggle('playing', s === show);
-      });
-    }
+    const card = event.target.closest('.show');
+    if (card) play(card);
+  });
+}
 
-    function load(show) {
-      mark(show);
-      frame.src = WIDGET + encodeURIComponent(show.dataset.feed);
-      player.hidden = false;
-      idle.hidden = true;
-    }
 
-    function stop() {
-      mark(null);
-      frame.src = 'about:blank';
-      player.hidden = true;
-      idle.hidden = false;
-    }
+/* ---- The background, and the Grey / B/W / Color switch ------------------- */
 
-    document.getElementById('deck-stop').addEventListener('click', stop);
+/* The image file for a tile in one of the three looks. tiles.js explains how
+   the files are named. "still" asks for the version that doesn't move. */
+function tileFile(tile, look, still) {
+  const folder = still ? 'tiles/still' : 'tiles';
+  if (look === 'color') return `${folder}/${tile.name}.webp`;
+  if (look === 'grey' && tile.hasOwnGrey) return `${folder}/${tile.name}_grey.webp`;
+  return `${folder}/${tile.name}_bw.webp`;
+}
 
-    // One listener for every card. A click on the Mixcloud link stays a link.
-    archive.addEventListener('click', function (e) {
-      if (e.target.closest('a')) return;
-      var show = e.target.closest('.show');
-      if (show) load(show);
-    });
+/* True if the visitor's device is set to avoid motion ("Reduce Motion" on an
+   iPhone). Some people need that, because motion can make them ill. */
+function prefersNoMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
-    return fetchAll(window.fetch.bind(window)).then(function (shows) {
-      archive.textContent = '';
-      shows.forEach(function (x) { archive.appendChild(card(x)); });
-      count.textContent = shows.length + (shows.length === 1 ? ' episode' : ' episodes');
-    }).catch(function () {
-      // Say so plainly, and point at where the shows are. No fake list.
-      archive.textContent = '';
-      var p = el('p', 'archive-status caps muted', 'Couldn’t reach Mixcloud just now. Every show is on ');
-      var a = el('a', null, 'Mixcloud');
-      a.href = PROFILE;
-      p.appendChild(a);
-      p.appendChild(document.createTextNode('.'));
-      archive.appendChild(p);
-    });
+function setUpBackground() {
+  const ground = document.getElementById('ground');
+  const lookSwitch = document.getElementById('look');
+
+  // One tile for the whole visit. The switch changes its look, not the tile.
+  const tile = TILES[Math.floor(Math.random() * TILES.length)];
+
+  // Visitors who avoid motion get the same tile, holding still.
+  const still = prefersNoMotion();
+
+  /* look is 'grey', 'bw' or 'color'. */
+  function setLook(look) {
+    // The class on <html> lets site.css change the rest of the page to match.
+    document.documentElement.className = `look-${look}`;
+
+    // Grey is faint, so the page is easy to read. The other two are full strength.
+    ground.style.backgroundImage = `url("${tileFile(tile, look, still)}")`;
+    ground.style.opacity = look === 'grey' ? tile.greyOpacity : 1;
   }
 
-  window.RRR = { hhmm: hhmm, pretty: pretty, fetchAll: fetchAll, card: card, init: init, API: API, WIDGET: WIDGET };
+  lookSwitch.addEventListener('change', (event) => setLook(event.target.value));
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
+  // Every visit starts on Grey. The last choice is not remembered.
+  lookSwitch.querySelector('[value="grey"]').checked = true;
+  setLook('grey');
+
+  // The switch is hidden in index.html, because it does nothing without this file.
+  lookSwitch.hidden = false;
+}
+
+
+/* ---- The kayaker ----------------------------------------------------------
+
+   A small surprise. Now and then he turns up in one of four places, chosen at
+   random, and leaves again. How he looks and moves is in site.css.
+
+   To see him without the wait, add #kayak to the end of the site's address and
+   reload. */
+
+const KAYAKER_PLACES = [
+  {
+    // Paddles down the river in the photo, in front of the station's name.
+    className: 'kayak-banner',
+    moves: true,
+    hasRoom: () => isOnScreen('.banner'),
+    add: (kayaker) => document.querySelector('.banner').append(kayaker),
+  },
+  {
+    // Crosses the whole window, in front of everything.
+    className: 'kayak-window',
+    moves: true,
+    hasRoom: () => true,
+    add: (kayaker) => {
+      kayaker.style.top = `${randomBetween(15, 80)}%`;
+      document.body.append(kayaker);
+    },
+  },
+  {
+    // Floats on the top edge of the player. Once the page is scrolled, the
+    // player is at the very top of the window and there is no room above it.
+    className: 'kayak-player',
+    moves: false,
+    hasRoom: () => document.getElementById('deck').getBoundingClientRect().top > 70,
+    add: (kayaker) => document.getElementById('deck').append(kayaker),
+  },
+  {
+    // Floats on the top edge of the footer.
+    className: 'kayak-footer',
+    moves: false,
+    hasRoom: () => isOnScreen('.footer'),
+    add: (kayaker) => document.querySelector('.footer').append(kayaker),
+  },
+];
+
+function randomBetween(low, high) {
+  return low + Math.random() * (high - low);
+}
+
+function isOnScreen(selector) {
+  const box = document.querySelector(selector).getBoundingClientRect();
+  return box.bottom > 0 && box.top < window.innerHeight;
+}
+
+/* Wait a while, then send him by. */
+function scheduleKayaker([shortest, longest]) {
+  const inAHurry = window.location.hash === '#kayak';
+  const minutes = inAHurry ? 0.02 : randomBetween(shortest, longest);
+  setTimeout(sendKayaker, minutes * 60 * 1000);
+}
+
+function sendKayaker() {
+  const still = prefersNoMotion();
+
+  // Only places the visitor can see right now. If they avoid motion, only the
+  // places where he stays put.
+  const places = KAYAKER_PLACES.filter((place) => place.hasRoom() && !(still && place.moves));
+
+  // Nowhere to go, or the visitor is in another tab: try again later.
+  if (places.length === 0 || document.hidden) {
+    scheduleKayaker(KAYAKER_WAIT);
+    return;
   }
-})();
+
+  const place = places[Math.floor(Math.random() * places.length)];
+  const kayaker = makeElement('img', `kayak ${place.className}`);
+  kayaker.src = still ? 'gifs/kayak-still.gif' : 'gifs/kayak.gif';
+  kayaker.alt = '';   // decorative
+
+  // Each visit is one CSS animation. When it ends, he's gone until next time.
+  kayaker.addEventListener('animationend', () => {
+    kayaker.remove();
+    scheduleKayaker(KAYAKER_WAIT);
+  });
+
+  place.add(kayaker);
+}
+
+
+/* ---- Start --------------------------------------------------------------- */
+
+// index.html loads this file with "defer", so the page is ready by now.
+setUpBackground();
+setUpPlayer();
+showEpisodes();
+scheduleKayaker(FIRST_KAYAKER_WAIT);

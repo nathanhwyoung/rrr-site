@@ -1,62 +1,129 @@
-/* RIVERS RULE RADIO, the stripped-down site.
+/* RIVERS RULE RADIO: how the site looks.
 
-   rrr2's look, distilled into plain CSS with no build step: what is in this
-   file is what the browser gets. The values are rrr2's own (Tailwind's scale
-   and colours written out as numbers), so the two stay recognisably the same
-   site. rrr2's tailwind.css carries the reasoning behind each choice.
+   The main idea: the page itself is black, white and grey, and the color comes
+   from the station: the episode covers, the logo, and one red that marks what
+   is playing. That is how every visit starts. The Grey / B/W / Color switch
+   lets a visitor change it.
 
-   The rule that holds it together: THE CHROME IS MONOCHROME, THE CONTENT IS
-   NOT. Type, frames, panels and the ground are greyscale. The only colour on
-   the page is the cover art, plus one red that marks what is playing. */
+   In this file, top to bottom:
+     1. Fonts
+     2. Colors and font choices  <- the easiest place to change the look
+     3. Basics
+     4. Borders that look like typed characters
+     5. Background
+     6. Top of the page
+     7. Player
+     8. Grey / B/W / Color switch
+     9. Episodes
+    10. Footer
+    11. The kayaker
 
-/* ---- fonts: self-hosted, latin subset, all SIL OFL ---------------------- */
+   Rules inside "@media (min-width: ...)" only apply to screens at least that
+   wide; "max-width" means at most that wide. */
 
-@font-face { font-family: "Syne"; font-weight: 700; font-display: swap;
-  src: url("fonts/syne-700.woff2") format("woff2"); }
-@font-face { font-family: "Courier Prime"; font-weight: 400; font-display: swap;
-  src: url("fonts/courier-prime-400.woff2") format("woff2"); }
-@font-face { font-family: "Courier Prime"; font-weight: 700; font-display: swap;
-  src: url("fonts/courier-prime-700.woff2") format("woff2"); }
-/* The episode titles, picked 2026-12-18 in the font auditioner, replacing
-   Inter. Bold italic is a real drawn face (its own static file), and it is
-   the only style the titles use, so it is the only file that ships. */
-@font-face { font-family: "IBM Plex Mono"; font-weight: 700; font-style: italic; font-display: swap;
-  src: url("fonts/ibm-plex-mono-italic-700.woff2") format("woff2"); }
-/* The headings (NOW PLAYING, Episodes), picked 2026-12-18 in the font
-   auditioner, replacing Syne. A bitmap pixel face, regular weight. It has NO
-   drawn italic: the italic is the browser slanting the regular letters, which
-   is exactly what the auditioner showed. Only the 400 file ships. */
-@font-face { font-family: "Silkscreen"; font-weight: 400; font-display: swap;
-  src: url("fonts/silkscreen-400.woff2") format("woff2"); }
 
-/* Durations, plays and the Mixcloud link, picked 2026-12-18 in the font
-   auditioner (replacing Martian Mono). A dot-matrix face, and a variable
-   font: one file covers the weight axis, 100-900, read from the file. */
-@font-face { font-family: "Doto"; font-weight: 100 900; font-display: swap;
-  src: url("fonts/doto-var.woff2") format("woff2"); }
+/* ==== 1. Fonts =============================================================
 
-:root {
-  --ink: #0a0a0a;
-  --rec: #d92b1c;            /* the only accent: what is playing */
-  --muted: #525252;          /* neutral-600 */
-  --muted-2: #404040;        /* neutral-700 */
-  --line: #a3a3a3;           /* neutral-400 */
-  --wash: #f5f5f5;           /* neutral-100 */
+   Every font file is in fonts/, so the site never waits on another company's
+   server. "swap" shows the text in a standard font until ours has loaded. */
 
-  --f-body: "Courier Prime", "Courier New", Courier, monospace;
-  --f-display: "Syne", "Arial Black", sans-serif;   /* the wordmark */
-  --f-head: "Silkscreen", "Courier New", monospace;  /* NOW PLAYING, Episodes */
-  --f-title: "IBM Plex Mono", ui-monospace, monospace;
-  --f-meta: "Doto", ui-monospace, monospace;
+@font-face {
+  font-family: "Syne";
+  src: url("fonts/syne-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
 }
 
-/* ---- a small reset ------------------------------------------------------ */
+@font-face {
+  font-family: "Courier Prime";
+  src: url("fonts/courier-prime-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Courier Prime";
+  src: url("fonts/courier-prime-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Only the bold italic is here, because it is the only style the site uses. */
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-italic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Silkscreen has no italic of its own. Where the site asks for one, the
+   browser slants the regular letters. That is on purpose. */
+@font-face {
+  font-family: "Silkscreen";
+  src: url("fonts/silkscreen-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* This one file holds every weight, from 100 (thin) to 900 (heavy). */
+@font-face {
+  font-family: "Doto";
+  src: url("fonts/doto-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+
+/* ==== 2. Colors and font choices ===========================================
+
+   Change a value here and it changes everywhere on the site. The fonts after
+   the first one in each list are backups, in case the first can't load. */
+
+:root {
+  --ink: #0a0a0a;       /* text: almost black */
+  --muted: #525252;     /* quieter text: dates, tags */
+  --muted-2: #404040;   /* a little darker than --muted: buttons, counts */
+  --line: #a3a3a3;      /* the dashed outline around tags */
+  --wash: #f5f5f5;      /* behind the episode that is playing */
+  --rec: #d92b1c;       /* red, like a recording light. The red border has its
+                           own copy of this color, in img/frame-playing.svg */
+
+  --f-display: "Syne", "Arial Black", sans-serif;          /* the station's name */
+  --f-head: "Silkscreen", "Courier New", monospace;        /* "Now playing", "Episodes" */
+  --f-title: "IBM Plex Mono", ui-monospace, monospace;     /* episode titles */
+  --f-meta: "Doto", ui-monospace, monospace;               /* lengths, plays, Mixcloud links */
+  --f-body: "Courier Prime", "Courier New", Courier, monospace;   /* everything else */
+}
+
+
+/* ==== 3. Basics ============================================================
+
+   Browsers add their own spacing and button styles. This clears them, so the
+   site looks the same everywhere. */
 
 *, *::before, *::after { box-sizing: border-box; }
+
 body, h1, h2, h3, p { margin: 0; }
-img, iframe { display: block; max-width: 100%; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+img, iframe {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 a { color: inherit; }
+
+/* app.js shows and hides things with the "hidden" attribute. This makes sure
+   no other rule on this page can overrule it. */
 [hidden] { display: none !important; }
 
 body {
@@ -67,80 +134,135 @@ body {
   line-height: 1.5;
 }
 
-/* Small tracked-out capitals: rrr2's `text-xs uppercase tracking-[0.14em]`,
-   the texture most of the page's labels are made of. */
-.caps { font-size: 12px; line-height: 16px; text-transform: uppercase; letter-spacing: 0.14em; }
-.muted { color: var(--muted); }
-
-/* ---- ascii frames --------------------------------------------------------
-   Real characters: + - | set in Courier inside an SVG, then 9-sliced as a
-   border-image so corners land on + and the runs tile. border-width must be
-   one third of the SVG's width (36/3 = 12, 24/3 = 8) or the glyphs distort. */
-
-.frame {
-  border: 12px solid transparent;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cg fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='6' y='6'%3E%2B%3C/text%3E%3Ctext x='30' y='6'%3E%2B%3C/text%3E%3Ctext x='6' y='30'%3E%2B%3C/text%3E%3Ctext x='30' y='30'%3E%2B%3C/text%3E%3Ctext x='18' y='6'%3E-%3C/text%3E%3Ctext x='18' y='30'%3E-%3C/text%3E%3Ctext x='6' y='18'%3E%7C%3C/text%3E%3Ctext x='30' y='18'%3E%7C%3C/text%3E%3C/g%3E%3C/svg%3E") 12 repeat;
-}
-.frame-sm {
-  border: 8px solid transparent;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='11' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='4' y='4'%3E%2B%3C/text%3E%3Ctext x='20' y='4'%3E%2B%3C/text%3E%3Ctext x='4' y='20'%3E%2B%3C/text%3E%3Ctext x='20' y='20'%3E%2B%3C/text%3E%3Ctext x='12' y='4'%3E-%3C/text%3E%3Ctext x='12' y='20'%3E-%3C/text%3E%3Ctext x='4' y='12'%3E%7C%3C/text%3E%3Ctext x='20' y='12'%3E%7C%3C/text%3E%3C/g%3E%3C/svg%3E") 8 repeat;
-}
-/* A hyphen run along the top and bottom edge, for the footer. */
-.rule {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ctext x='6' y='6' fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E-%3C/text%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ctext x='6' y='6' fill='%230a0a0a' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E-%3C/text%3E%3C/svg%3E");
-  background-size: auto 12px;
-  background-position: 0 0, 0 100%;
-  background-repeat: repeat-x;
-  padding-block: 12px;
-}
-
-/* ---- the ground ----------------------------------------------------------
-   An animated tile behind everything, greyscaled because it is furniture.
-   app.js swaps in one of eleven at its own solved opacity; this is the
-   no-JS default. */
-
-.ground {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background-image: url("gifs/tile_melt_oil.gif");
-  background-repeat: repeat;
-  opacity: .289;
-  filter: grayscale(1);
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) { .ground { display: none; } }
-
+/* Holds everything except the background, centered on wide screens. */
 .page {
   position: relative;
-  z-index: 1;
+  z-index: 1;   /* in front of the background */
   max-width: 72rem;
   margin: 0 auto;
   padding: 0 16px 64px;
 }
 
-/* ---- masthead ------------------------------------------------------------
-   The wordmark sits in the whitewater banner. Over moving water it needs a
-   scrim and a hard black offset to stay legible; the offset is legibility,
-   not decoration. */
+/* Small, spaced-out capitals, used for labels. */
+.caps {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
 
-.masthead { padding: 40px 0 8px; text-align: center; }
-.logo-top { width: 112px; margin: 0 auto; }
-.banner { position: relative; margin-top: 12px; }
-/* The banner photo is greyscaled (2026-12-18, Nathan's call): behind the
-   wordmark it works as a backdrop, like the ground. The logos keep their
-   colour, so they are the only colour in the masthead. */
-.banner-img { width: 100%; height: 128px; object-fit: cover; filter: grayscale(1); }
-.scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .4); }
-/* A subtle blue over the greyscale photo (2026-12-18, picked from 20/35/50%).
-   mix-blend-mode: color takes the blue's hue and saturation and keeps the
-   photo's brightness, so the wordmark's contrast is unchanged (measured: same
-   mean luminance with and without it). Sits under the logos and the name,
-   which come later in the markup. */
-.tint { position: absolute; inset: 0; background: #3d7fe0; mix-blend-mode: color; opacity: .2; }
+.muted { color: var(--muted); }
+
+
+/* ==== 4. Borders that look like typed characters ===========================
+
+   The borders are little pictures of + - and | marks. "border-image" cuts
+   a picture into a 3 by 3 grid: the corners stay put, and the edges repeat to
+   fit the box.
+
+   The border's width must be exactly a third of the picture's width (12 of 36
+   pixels, 8 of 24), or the marks come out stretched. */
+
+.frame {
+  border: 12px solid transparent;
+  border-image: url("img/frame.svg") 12 repeat;
+}
+
+.frame-sm {
+  border: 8px solid transparent;
+  border-image: url("img/frame-small.svg") 8 repeat;
+}
+
+/* A line of dashes above and below, for the footer. */
+.rule {
+  padding-block: 12px;
+  background-image: url("img/dash.svg"), url("img/dash.svg");
+  background-position: 0 0, 0 100%;   /* one at the top, one at the bottom */
+  background-repeat: repeat-x;
+  background-size: auto 12px;
+}
+
+
+/* ==== 5. Background ========================================================
+
+   One small animated picture, repeated to fill the window. It stays still
+   while the page scrolls over it. app.js picks the picture and how faint it
+   is; the two values here are only used if JavaScript is turned off. */
+
+.ground {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image: url("tiles/old_melt_grey.webp");
+  background-repeat: repeat;
+  opacity: .289;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+/* For people whose device is set to avoid motion: the same picture, still.
+   app.js does the same for the tile it picks. */
+@media (prefers-reduced-motion: reduce) {
+  .ground { background-image: url("tiles/still/old_melt_grey.webp"); }
+}
+
+
+/* ==== 6. Top of the page ================================================== */
+
+.masthead {
+  padding: 40px 0 8px;
+  text-align: center;
+}
+
+.banner {
+  position: relative;
+  overflow: hidden;   /* so the kayaker comes and goes at the photo's edges */
+  margin-top: 12px;
+}
+
+/* ---- The river photo, and the two layers over it ---- */
+
+.banner-img {
+  width: 100%;
+  height: 128px;
+  object-fit: cover;
+  filter: grayscale(1);
+}
+
+/* Darkens the photo so the white letters stand out. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / .4);
+}
+
+/* Tints the photo blue. The "color" blend mode keeps the photo's own light and
+   dark, so the letters stay just as easy to read. */
+.tint {
+  position: absolute;
+  inset: 0;
+  background: #3d7fe0;
+  mix-blend-mode: color;
+  opacity: .2;
+}
+
+/* ---- The logos ---- */
+
+/* Narrow screens: one logo, above the photo. */
+.logo-top {
+  width: 112px;
+  margin: 0 auto;
+}
+
+/* Wide screens: two logos, on either side of the name (see the end of this
+   section). */
 .logo-flank { display: none; }
+
+/* ---- The station's name ----
+
+   Three copies of the name, one on top of another: a black shadow, a wobbling
+   green outline, and still white letters in front, so it is always readable. */
+
 .wordmark {
   position: absolute;
   inset: 0;
@@ -148,64 +270,80 @@ body {
   align-items: center;
   justify-content: center;
   padding: 0 12px;
+  color: #fff;
   font-family: var(--f-display);
   font-weight: 700;
-  font-size: clamp(1.5rem, 6.5vw, 3.6rem);
+  font-size: clamp(1.5rem, 6.5vw, 3.6rem);   /* grows with the window, within limits */
   line-height: 1.2;
   letter-spacing: -0.03em;
   text-transform: uppercase;
-  color: #fff;
 }
-/* The name is three stacked copies so each job has its own layer. The black
-   offset sits at the bottom and is still: it is legibility over moving water,
-   not decoration. The mint outline sits in the middle and wobbles through the
-   #melt filter in index.html. The white letters on top are still, so the name
-   is never harder to read than it was.
 
-   Mint because it is the true opposite of the logo's pink (#f8b8eb, hue 312;
-   #4cf06d is hue 132). Picked 2026-12-18 from a trial of cyan, sky blue, blue
-   and mint.
+.wm-shadow {
+  color: var(--ink);
+  transform: translate(3px, 3px);
+}
 
-   The stroke is drawn centred on the letter edge and the white copy covers
-   its inner half, so a stroke of 2px shows as a 1px outline (was 1.5px until
-   later on 2026-12-18). */
-.wm-shadow { color: var(--ink); transform: translate(3px, 3px); }
+/* The green is the exact opposite of the logo's pink. The white letters cover
+   the inner half of this 2px line, so it shows as 1px. The wobble is the
+   "melt" filter in index.html. */
 .wm-outline {
   color: transparent;
   -webkit-text-stroke: 2px #4cf06d;
   filter: url(#melt);
 }
-@media (prefers-reduced-motion: reduce) { .wm-outline { filter: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-outline { filter: none; }
+}
+
+/* ---- Larger screens ---- */
+
 @media (min-width: 640px) {
   .logo-top { width: 128px; }
   .banner-img { height: 176px; }
 }
-/* On wide screens the mark leaves the top and flanks the name: two
-   transmitters with the station between them. */
+
 @media (min-width: 1024px) {
-  .logo-top { display: none; }
   .banner { margin-top: 0; }
-  .logo-flank { display: block; position: absolute; top: 50%; width: 112px; transform: translateY(-50%); }
+  .logo-top { display: none; }
+
+  .logo-flank {
+    display: block;
+    position: absolute;
+    top: 50%;
+    width: 112px;
+    transform: translateY(-50%);
+  }
   .logo-left { left: 16px; }
   .logo-right { right: 16px; }
-  .wordmark { padding: 0 176px; }
+
+  .wordmark { padding: 0 176px; }   /* keeps the name clear of the logos */
 }
 
-/* ---- the deck ------------------------------------------------------------
-   The real Mixcloud widget. Nothing here is a mockup: if the frame is empty,
-   no audio is being claimed. The widget is a cross-origin iframe, so no CSS
-   reaches inside it; the one lever is a filter on the element, which brings
-   it into line with the monochrome chrome. */
+
+/* ==== 7. Player ============================================================
+
+   A box around Mixcloud's own player. It sticks to the top of the window as
+   the page scrolls. */
 
 .deck {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 20;   /* in front of the episodes scrolling under it */
   margin: 24px 0 32px;
   padding: 8px;
   background: #fff;
 }
-.deck-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+
+.deck-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+/* "Now playing". If there isn't room, it is cut short with "...". */
 .deck-label {
   flex: 1;
   min-width: 0;
@@ -217,39 +355,196 @@ body {
   font-style: italic;
   text-transform: uppercase;
 }
+
+/* The Stop button. */
 .btn {
   padding: 4px 10px;
+  color: var(--muted-2);
   font-size: 12px;
   line-height: 16px;
-  text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--muted-2);
+  text-transform: uppercase;
 }
+
 .btn:hover { color: var(--ink); }
+
+/* "Dead air", while nothing is playing. */
 .deck-idle {
   padding: 4px 0;
+  color: var(--muted);
   font-size: 14px;
   line-height: 20px;
-  text-transform: uppercase;
   letter-spacing: 0.16em;
-  color: var(--muted);
+  text-transform: uppercase;
 }
-/* The row is 76px so an 8px frame on each side leaves the widget its usual
-   60px. The towers match the row. */
-.deck-player { display: flex; align-items: center; gap: 8px; }
-.tower { width: 76px; height: 76px; flex-shrink: 0; image-rendering: pixelated; }
-.deck-frame { flex: 1; min-width: 0; height: 76px; filter: grayscale(1) contrast(1.08); }
-@media (max-width: 559px) { .tower { display: none; } }
 
-/* ---- the archive ---------------------------------------------------------- */
+/* The row with a radio tower on each side of the player. Mixcloud's player is
+   60px tall; an 8px border above and below makes 76px. */
+.deck-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
-.archive-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-.archive-name { font-family: var(--f-head); font-weight: 400; font-style: italic; font-size: 18px; line-height: 28px; }
-#archive-count { font-size: 14px; line-height: 20px; color: var(--muted-2); }
-.archive { display: grid; gap: 8px; }
-.archive-status { padding: 16px 12px; background: #fff; }
+.tower {
+  flex-shrink: 0;
+  width: 76px;
+  height: 76px;
+  image-rendering: pixelated;   /* keeps the old gif crisp instead of blurry */
+}
 
-/* One episode. Cover | title block | duration column. */
+/* Mixcloud's player is a page of its own, so nothing here can restyle what is
+   inside it. A filter over the whole thing is the one way to make it grey. */
+.deck-frame {
+  flex: 1;
+  min-width: 0;
+  height: 76px;
+  filter: grayscale(1) contrast(1.08);
+}
+
+/* On phones, the player gets the towers' space. */
+@media (max-width: 559px) {
+  .tower { display: none; }
+}
+
+
+/* ==== 8. Grey / B/W / Color switch =========================================
+
+   These are ordinary radio buttons. The round dots are invisible, stretched
+   over the words so they can still be clicked, and typed [ ] and [x] marks are
+   drawn in their place.
+
+   It sits at the right-hand end of the "Episodes" line. */
+
+.look {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;   /* pushes it to the right */
+  padding: 0 6px;
+  background: #fff;
+  color: var(--muted-2);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.look label {
+  position: relative;
+  padding: 4px 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.look label:hover { color: var(--ink); }
+
+.look input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.look span::before {
+  content: "[ ]";
+  margin-right: 4px;
+  letter-spacing: 0;
+  white-space: pre;
+}
+
+.look input:checked + span::before { content: "[x]"; }
+
+.look input:checked + span {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Shows which one is selected when using the keyboard. */
+.look input:focus-visible + span {
+  outline: 2px solid var(--rec);
+  outline-offset: 2px;
+}
+
+/* ---- What the switch changes ----
+
+   app.js puts the class look-grey, look-bw or look-color on the page. Grey is
+   what the rest of this file describes, so only the other two need rules. */
+
+/* The background is at full strength in both, so the banner needs white behind
+   it or its border gets lost. */
+.look-bw .banner,
+.look-color .banner {
+  background: #fff;
+}
+
+/* Color: everything that was turned grey gets its own colors back. */
+.look-color .ground,
+.look-color .banner-img,
+.look-color .deck-frame {
+  filter: none;
+}
+
+.look-color .tint { display: none; }
+
+
+/* ==== 9. Episodes ========================================================= */
+
+/* The line above the list: the "Episodes" label on the left, the color switch
+   on the right, and the background showing between them. On phones there isn't
+   room for both, so the switch drops to a line of its own. */
+.archive-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* The label that says "Episodes" and how many there are. It is only as wide as
+   its words, and white so they can be read over any background. */
+.archive-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 10px;
+  background: #fff;
+}
+
+.archive-name {
+  font-family: var(--f-head);
+  font-weight: 400;
+  font-style: italic;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+#archive-count {
+  color: var(--muted-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The list of cards. */
+.archive {
+  display: grid;
+  gap: 8px;
+}
+
+/* "Tuning in...", or the message when Mixcloud can't be reached. */
+.archive-status {
+  padding: 16px 12px;
+  background: #fff;
+}
+
+/* ---- One episode ----
+
+   app.js builds these. Three columns: cover | title, date, tags | length,
+   plays, link. The middle one takes whatever space is left. */
+
 .show {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr) auto;
@@ -259,29 +554,69 @@ body {
   background: #fff;
   cursor: pointer;
 }
-.show-cover { width: 112px; height: 112px; object-fit: cover; }
-.show-body { min-width: 0; }
-.show-title { margin: 4px 0; font-size: 18px; line-height: 1.25; }
-/* The title is a button so the card can be played from the keyboard; it
-   looks like a heading. */
+
+.show-cover {
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+}
+
+/* ---- Middle column ---- */
+
+.show-body { min-width: 0; }   /* lets long titles wrap instead of overflowing */
+
+.show-title {
+  margin: 4px 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+/* The title is a button that looks like a heading, so an episode can be played
+   from the keyboard. */
 .show-play {
-  text-align: left;
   font-family: var(--f-title);
   font-weight: 700;
   font-style: italic;
   letter-spacing: 0.155em;
+  text-align: left;
   overflow-wrap: anywhere;
 }
-.show-play:focus-visible { outline: 2px solid var(--rec); outline-offset: 2px; }
-.show-date { font-size: 14px; line-height: 20px; letter-spacing: 0.025em; color: var(--muted); }
-.show-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.tag { padding: 2px 6px; border: 1px dashed var(--line); }
 
-/* The right-hand column. The duration is a reversed chip at the top; plays
-   and the Mixcloud link sit at the bottom, pushed there by the auto margin.
-   This has to be a flex column for that to work: in grid an auto margin only
-   moves an item inside its own content-sized track. */
-.show-side { display: flex; flex-direction: column; align-self: stretch; gap: 4px; text-align: right; }
+.show-play:focus-visible {
+  outline: 2px solid var(--rec);
+  outline-offset: 2px;
+}
+
+.show-date {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.025em;
+}
+
+.show-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.tag {
+  padding: 2px 6px;
+  border: 1px dashed var(--line);
+}
+
+/* ---- Right column: length at the top, plays and link at the bottom ---- */
+
+.show-side {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;   /* as tall as the card, so there is a bottom to sit at */
+  gap: 4px;
+  text-align: right;
+}
+
+/* The length, in white on black. */
 .show-dur {
   width: fit-content;
   margin-left: auto;
@@ -293,50 +628,151 @@ body {
   font-size: 16px;
   line-height: 24px;
 }
-.show-meta { font-family: var(--f-meta); font-weight: 700; font-size: 11px; line-height: 16px; color: var(--muted); }
-.show-plays { margin-top: auto; }
-.show-meta a:hover { color: var(--ink); }
 
-/* Hovering inverts the card, frame included (a border-image's colour is baked
-   into the SVG, so a filter is the only way to flip it). The second rule is
-   not a duplicate: filters compose, so the cover is inverted back to itself
-   and keeps its real colour. */
+.show-meta {
+  color: var(--muted);
+  font-family: var(--f-meta);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.show-plays { margin-top: auto; }   /* pushes the plays and the link down */
+
+/* ---- Pointing at a card, and playing it ---- */
+
+/* Pointing at a card swaps its black and white. The second rule is needed: it
+   flips the cover a second time, which puts its real colors back. */
 .show:hover { filter: invert(1); }
 .show:hover img { filter: invert(1); }
 
-/* The playing card: a red copy of the frame, and a grey wash. */
+/* app.js adds "playing" to the card that is on. */
 .show.playing {
   background: var(--wash);
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cg fill='%23d92b1c' font-family='Courier New,Courier,monospace' font-size='16' text-anchor='middle' dominant-baseline='central'%3E%3Ctext x='6' y='6'%3E%2B%3C/text%3E%3Ctext x='30' y='6'%3E%2B%3C/text%3E%3Ctext x='6' y='30'%3E%2B%3C/text%3E%3Ctext x='30' y='30'%3E%2B%3C/text%3E%3Ctext x='18' y='6'%3E-%3C/text%3E%3Ctext x='18' y='30'%3E-%3C/text%3E%3Ctext x='6' y='18'%3E%7C%3C/text%3E%3Ctext x='30' y='18'%3E%7C%3C/text%3E%3C/g%3E%3C/svg%3E") 12 repeat;
+  border-image: url("img/frame-playing.svg") 12 repeat;
 }
 
-/* Phones: a smaller cover, and the duration column drops under the title so
-   the title keeps a usable width. */
+/* ---- Phones ----
+
+   A smaller cover, and the right column moves under the title. */
+
 @media (max-width: 559px) {
-  .show { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
-  .show-cover { width: 72px; height: 72px; }
+  .show {
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+
+  .show-cover {
+    width: 72px;
+    height: 72px;
+  }
+
   .show-title { font-size: 16px; }
-  .show-side { grid-column: 2; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; text-align: left; }
-  .show-dur { margin-left: 0; font-size: 14px; line-height: 20px; }
+
+  .show-side {
+    grid-column: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+  }
+
+  .show-dur {
+    margin-left: 0;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
   .show-plays { margin-top: 0; }
 }
 
-/* ---- footer -------------------------------------------------------------- */
+
+/* ==== 10. Footer ========================================================== */
 
 .footer {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px 28px;
-  margin-top: 40px;
+  margin-top: 72px;   /* room for the kayaker */
   padding-inline: 12px;
   background-color: #fff;
   font-size: 14px;
   line-height: 20px;
-  text-transform: uppercase;
   letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
-.footer a { text-decoration: none; padding: 8px 0; }
+
+.footer a {
+  padding: 8px 0;
+  text-decoration: none;
+}
+
 .footer a:hover { text-decoration: underline; }
-/* The email keeps its real case so it reads as an address you can type. */
-.footer a[href^="mailto"] { text-transform: none; letter-spacing: 0.04em; }
+
+/* The email address stays in lowercase, the way you would type it. */
+.footer a[href^="mailto"] {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+
+/* ==== 11. The kayaker ======================================================
+
+   app.js adds him now and then, in one of four places, and takes him away when
+   his animation ends. So the animation times here are how long he stays. */
+
+.kayak {
+  position: absolute;
+  width: 144px;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;   /* clicks go through him to whatever is behind */
+}
+
+/* Two places where he paddles past. He faces left, so he goes right to left. */
+.kayak-banner {
+  bottom: 6px;
+  animation: paddle-past 45s linear;
+}
+
+.kayak-window {
+  position: fixed;
+  z-index: 30;   /* in front of everything, even the player */
+  animation: paddle-past 60s linear;
+}
+
+@keyframes paddle-past {
+  from { left: 100%; }
+  to { left: -150px; }
+}
+
+/* Two places where he floats on the edge of a box, just for a few seconds. */
+.kayak-player {
+  right: 90px;
+  bottom: calc(100% + 1px);
+  animation: float-a-moment 6s linear;
+}
+
+.kayak-footer {
+  left: calc(50% - 72px);   /* 72px is half of him, so he sits in the middle */
+  bottom: calc(100% - 12px);
+  animation: float-a-moment 6s linear;
+}
+
+@keyframes float-a-moment {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Smaller on phones. */
+@media (max-width: 639px) {
+  .kayak { width: 84px; }
+  .kayak-player { right: 12px; }
+  .kayak-footer { left: calc(50% - 42px); }   /* half of him again */
+}

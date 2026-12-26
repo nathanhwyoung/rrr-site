@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Tool: try the Grey / B/W / Color switch in different places on the real
+     site. It shows the site in a frame and moves the switch around inside it,
+     so the site's own files don't change. Needs the local server. -->
+<meta charset="utf-8">
+<title>Where does the switch go?</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #888; font: 14px "Courier New", monospace; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: #000; }
+  button { font: inherit; padding: 6px 10px; border: 1px solid #fff; background: #000; color: #fff; cursor: pointer; }
+  button.on { background: #fff; color: #000; }
+  iframe { flex: 1; width: 100%; margin: 0 auto; border: 0; background: #fff; }
+  iframe.phone { width: 390px; }
+</style>
+<nav></nav>
+<iframe src="../index.html" title="The site"></iframe>
+<script>
+  // Each place: its name, where the switch goes, and the CSS it needs there.
+  const PLACES = [
+    { name: '1 Episodes line',
+      move: (doc, look) => doc.querySelector('.archive-top').append(look),
+      css: '.look { margin-left: auto; }' },
+    { name: '2 under the banner',
+      move: (doc, look) => doc.querySelector('.masthead').append(look),
+      css: `.look { width: fit-content; margin: 8px 0 0 auto; padding: 0 10px; background: #fff; }
+            .deck { margin-top: 8px; }` },
+    { name: '3 corner of the window',
+      move: (doc, look) => doc.body.append(look),
+      css: `.look { position: fixed; right: 12px; bottom: 12px; z-index: 30; padding: 0 8px; background: #fff;
+                    border: 8px solid transparent; border-image: url("img/frame-small.svg") 8 repeat; }` },
+    { name: '4 footer',
+      move: (doc, look) => doc.querySelector('.footer').prepend(look),
+      css: '.footer .look { flex-basis: 100%; justify-content: center; gap: 20px; padding: 8px 0; }',
+      atBottom: true },
+  ];
+  const nav = document.querySelector('nav'), site = document.querySelector('iframe');
+  let current = 0;
+
+  function show(index) {
+    current = index;
+    const doc = site.contentDocument, place = PLACES[index];
+    let style = doc.getElementById('trial');
+    if (!style) { style = doc.createElement('style'); style.id = 'trial'; doc.head.append(style); }
+    style.textContent = place.css;
+    place.move(doc, doc.getElementById('look'));
+    site.contentWindow.scrollTo(0, place.atBottom ? doc.documentElement.scrollHeight : 0);
+    [...nav.children].forEach((button, i) => button.classList.toggle('on', i === index));
+  }
+
+  PLACES.forEach((place, i) => {
+    const button = document.createElement('button');
+    button.textContent = place.name;
+    button.onclick = () => show(i);
+    nav.append(button);
+  });
+  const phone = document.createElement('button');
+  phone.textContent = 'phone size';
+  phone.onclick = () => { phone.style.outline = site.classList.toggle('phone') ? '2px solid #4cf06d' : ''; show(current); };
+  nav.append(phone);
+  site.onload = () => show(current);
+  onkeydown = (event) => { if (PLACES[event.key - 1]) show(event.key - 1); };
+</script>
+</html>

@@ -1,21 +1,48 @@
 <!DOCTYPE html>
 <html lang="en">
+<!--
+  RIVERS RULE RADIO
+
+  A plain website: no framework, and nothing to build or install. The files
+  here are exactly what the browser gets.
+
+    index.html   the page itself
+    site.css     how it looks
+    app.js       gets the episodes from Mixcloud, runs the player and the
+                 Grey / B/W / Color switch
+    tiles.js     the list of animated backgrounds
+    tiles/       the background images
+    img/, gifs/, fonts/
+    SOURCES.txt  where every image and font came from
+
+  To see it on your own computer, run this in the site's folder and open
+  http://localhost:8000
+
+    python3 -m http.server
+-->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rivers Rule Radio</title>
 <meta name="description" content="Rivers Rule Radio, internet radio. Every episode, straight from Mixcloud.">
+<!-- Connect to Mixcloud early, so the episodes and covers arrive sooner. -->
 <link rel="preconnect" href="https://api.mixcloud.com">
 <link rel="preconnect" href="https://thumbnailer.mixcloud.com">
 <link rel="stylesheet" href="site.css">
+<!-- "defer" runs these once the page is ready, in this order: app.js needs
+     the list in tiles.js. -->
+<script src="tiles.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
 
-<!-- The wobble on the wordmark's outline: a noise field that slowly changes
-     scale and pushes the outline's pixels around. Same idea as the ground
-     tiles, which are animated noise too. Picked 2026-12-18 in a trial:
-     wobble (scale) 14, one cycle every 20s. -->
+<!-- The wobble in the green outline around the station's name. This draws
+     nothing by itself: it is a filter that site.css applies to the outline
+     (.wm-outline).
+
+     feTurbulence makes cloudy noise that slowly changes shape and back again,
+     every 20 seconds. feDisplacementMap uses that noise to push the outline's
+     pixels around. A bigger "scale" means a bigger wobble. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <filter id="melt" x="-5%" y="-40%" width="110%" height="180%">
     <feTurbulence type="fractalNoise" baseFrequency="0.015 0.05" numOctaves="2" seed="4">
@@ -26,35 +53,45 @@
   </filter>
 </svg>
 
-<!-- One tile per visit, picked by app.js. Each opacity is the value rrr2's
-     build.py solved for that tile at TINT 42; they are copied, not chosen.
-     With JS off, the CSS default (melt) stands. -->
-<div class="ground" id="ground" data-tiles="tile_melt_oil.gif,0.289 tile_scanline_oil.gif,0.243 tile_datarain_oil.gif,0.247 tile_tide_oil.gif,0.259 tile_chevron_oil.gif,0.233 tile_lattice_ink.gif,0.206 tile_current_oil.gif,0.263 tile_bayer_oil.gif,0.298"></div>
+<!-- The animated background. app.js puts a random tile here on each visit. -->
+<div class="ground" id="ground"></div>
 
 <div class="page">
 
+  <!-- ==== Top of the page: photo, logos, station name ==== -->
+
   <header class="masthead">
+    <!-- Narrow screens show this one logo. Wide screens show the two further
+         down instead, one on each side of the name. -->
     <img src="img/rrr-logo.jpg" alt="" class="logo-top">
     <div class="banner frame">
       <img src="img/rrr-banner.jpg" alt="" class="banner-img">
+      <!-- Two see-through layers over the photo: one darkens it so the name is
+           readable, one tints it blue. -->
       <div class="scrim"></div>
       <div class="tint"></div>
       <img src="img/rrr-logo.jpg" alt="" class="logo-flank logo-left">
       <img src="img/rrr-logo.jpg" alt="" class="logo-flank logo-right">
-      <!-- Three stacked copies of the name: the black offset shadow (still),
-           the mint outline (moving), the white letters on top (still). -->
+      <!-- The name is three copies stacked up: a black shadow, the wobbling green
+           outline, and the white letters on top. Screen readers only get the
+           last one. -->
       <div class="wordmark wm-shadow" aria-hidden="true">Rivers Rule Radio</div>
       <div class="wordmark wm-outline" aria-hidden="true">Rivers Rule Radio</div>
       <h1 class="wordmark">Rivers Rule Radio</h1>
     </div>
   </header>
 
+  <!-- ==== Player: stays at the top of the screen while you scroll ==== -->
+
   <section id="deck" class="deck frame" aria-label="Player">
     <div class="deck-head">
       <span class="deck-label">Now playing</span>
       <button id="deck-stop" type="button" class="btn frame-sm">Stop</button>
     </div>
+    <!-- Shown while nothing is playing. -->
     <p id="deck-idle" class="deck-idle">Dead air &middot; pick a show below</p>
+    <!-- Shown while something is playing. app.js loads Mixcloud's player into
+         the iframe. -->
     <div id="deck-player" class="deck-player" hidden>
       <img src="gifs/tower.gif" alt="" class="tower frame-sm">
       <iframe id="deck-frame" class="deck-frame frame-sm" title="Mixcloud player"
@@ -63,17 +100,32 @@
     </div>
   </section>
 
+  <!-- ==== Episodes: app.js adds a card for each one ==== -->
+
   <main>
-    <div class="archive-head">
-      <h2 class="archive-name">Episodes</h2>
-      <span id="archive-count" class="caps muted"></span>
+    <!-- One line: the heading on the left, the color switch on the right. -->
+    <div class="archive-top">
+      <div class="archive-head">
+        <h2 class="archive-name">Episodes</h2>
+        <span id="archive-count" class="caps muted"></span>
+      </div>
+
+      <!-- The Grey / B/W / Color switch. Hidden until app.js is running, because it does nothing without it. -->
+      <div id="look" class="look frame-sm" role="radiogroup" aria-label="Page color" hidden>
+        <label><input type="radio" name="look" value="grey" autocomplete="off" checked><span>Grey</span></label>
+        <label><input type="radio" name="look" value="bw" autocomplete="off"><span>B/W</span></label>
+        <label><input type="radio" name="look" value="color" autocomplete="off"><span>Color</span></label>
+      </div>
     </div>
+
     <div id="archive" class="archive" aria-live="polite">
       <p class="archive-status caps muted">Tuning in&hellip;</p>
       <noscript><p class="archive-status caps muted">The episode list needs JavaScript.
         Every show is on <a href="https://www.mixcloud.com/RiversRuleRadio/">Mixcloud</a>.</p></noscript>
     </div>
   </main>
+
+  <!-- ==== Links ==== -->
 
   <footer class="footer rule">
     <a href="https://www.mixcloud.com/riversruleradio" target="_blank" rel="noopener">Mixcloud</a>

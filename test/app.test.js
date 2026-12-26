@@ -10,8 +10,11 @@ const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
 const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-  .replace('<script src="app.js" defer></script>', '');
-const APP = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  .replace(/<script src="[^"]+" defer><\/script>/g, '');   // run by hand in page(), once Mixcloud is faked
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+// Both files as one script, as the browser effectively sees them. The last line
+// hands the tests the pieces they check directly.
+const APP = [read('tiles.js'), read('app.js'), 'window.RRR = { TILES, PLAYER_URL, tileFile, formatDuration, formatDate };'].join('\n');
 
 function ep(i, extra) {
   return Object.assign({
@@ -27,9 +30,12 @@ function ep(i, extra) {
 }
 
 // pages: array of API bodies, served in order; or a function(url) -> Response-ish
-function page(fetchImpl) {
+function page(fetchImpl, { still = false } = {}) {
   const dom = new JSDOM(HTML, { runScripts: 'outside-only', url: 'https://www.riversruleradio.net/' });
   const w = dom.window;
+  w.waits = [];   // the kayaker's timers, held here so a test can run them by hand
+  w.setTimeout = (run, ms) => { w.waits.push({ run, minutes: ms / 60000 }); };
+  w.matchMedia = () => ({ matches: still });   // jsdom has no screen settings
   const calls = [];
   w.fetch = (url) => { calls.push(url); return Promise.resolve(fetchImpl(url, calls.length)); };
   w.eval(APP);
@@ -38,19 +44,19 @@ function page(fetchImpl) {
 const ok = (body) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
-test('hhmm and pretty match build.py', async () => {
+test('lengths and dates are written the short way', async () => {
   const { w } = page(() => ok({ data: [] }));
   const R = w.RRR;
-  assert.strictEqual(R.hhmm(3511), '59 min');
-  assert.strictEqual(R.hhmm(5400), '1:30');
-  assert.strictEqual(R.hhmm(3600 * 2 + 5 * 60), '2:05');
-  assert.strictEqual(R.hhmm(0), '');
-  assert.strictEqual(R.hhmm(null), '');
-  assert.strictEqual(R.pretty('2026-07-30T18:02:11Z'), '30 JUL 26');
-  assert.strictEqual(R.pretty('2026-01-05T00:00:00Z'), '5 JAN 26');
+  assert.strictEqual(R.formatDuration(3511), '59 min');
+  assert.strictEqual(R.formatDuration(5400), '1:30');
+  assert.strictEqual(R.formatDuration(3600 * 2 + 5 * 60), '2:05');
+  assert.strictEqual(R.formatDuration(0), '');
+  assert.strictEqual(R.formatDuration(null), '');
+  assert.strictEqual(R.formatDate('2026-07-30T18:02:11Z'), '30 JUL 26');
+  assert.strictEqual(R.formatDate('2026-01-05T00:00:00Z'), '5 JAN 26');
   // late-evening UTC must not slip a day in a western time zone
-  assert.strictEqual(R.pretty('2026-12-02T03:55:29Z'), '2 DEC 26');
-  assert.strictEqual(R.pretty(''), '');
+  assert.strictEqual(R.formatDate('2026-12-02T03:55:29Z'), '2 DEC 26');
+  assert.strictEqual(R.formatDate(''), '');
 });
 
 test('renders one card per episode with the right pieces', async () => {
@@ -109,7 +115,7 @@ test('clicking a card loads the widget; Stop clears it', async () => {
   assert.strictEqual(doc.getElementById('deck-player').hidden, true);
 
   b.querySelector('.show-date').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  assert.strictEqual(frame.src, w.RRR.WIDGET + '%2FRiversRuleRadio%2Fep-2%2F');
+  assert.strictEqual(frame.src, w.RRR.PLAYER_URL + '%2FRiversRuleRadio%2Fep-2%2F');
   assert.strictEqual(doc.getElementById('deck-player').hidden, false);
   assert.strictEqual(doc.getElementById('deck-idle').hidden, true);
   assert.ok(b.classList.contains('playing') && !a.classList.contains('playing'));
@@ -144,23 +150,74 @@ test('if Mixcloud fails, say so and link to it', async () => {
   assert.strictEqual(doc.getElementById('archive-count').textContent, '');
 });
 
-test('the ground picks one listed tile at its own opacity', async () => {
-  const { doc } = page(() => ok({ data: [] }));
-  await settle();  // init runs on DOMContentLoaded, which jsdom fires async
-  const g = doc.getElementById('ground');
-  const pairs = g.dataset.tiles.split(' ').map((p) => p.split(','));
-  assert.strictEqual(pairs.length, 8);
-  const m = /gifs\/([^"')]+)/.exec(g.style.backgroundImage);
-  const hit = pairs.find(([f]) => f === m[1]);
-  assert.ok(hit, 'picked tile is in the list');
-  assert.strictEqual(g.style.opacity, hit[1]);
-  // every listed tile exists on disk
-  for (const [f] of pairs) assert.ok(fs.existsSync(path.join(ROOT, 'gifs', f)), f);
+test('the background is one tile from the list, at its own opacity', async () => {
+  const { w, doc } = page(() => ok({ data: [] }));
+  await settle();
+  const ground = doc.getElementById('ground');
+  const tile = w.RRR.TILES.find((t) => ground.style.backgroundImage.includes(w.RRR.tileFile(t, 'grey')));
+  assert.ok(tile, 'the tile is in the list');
+  assert.strictEqual(ground.style.opacity, String(tile.greyOpacity));
+});
+
+test('with motion turned off, the tile is a still one', async () => {
+  const { w, doc } = page(() => ok({ data: [] }), { still: true });
+  await settle();
+  const image = doc.getElementById('ground').style.backgroundImage;
+  assert.ok(w.RRR.TILES.some((t) => image.includes(w.RRR.tileFile(t, 'grey', true))), image);
+  for (const t of w.RRR.TILES) for (const look of ['grey', 'bw', 'color']) {
+    assert.ok(fs.existsSync(path.join(ROOT, w.RRR.tileFile(t, look, true))), t.name);
+  }
+});
+
+test('every tile has a picture for all three looks, and no picture is left over', () => {
+  const { w } = page(() => ok({ data: [] }));
+  const wanted = new Set();
+  for (const tile of w.RRR.TILES) {
+    assert.ok(tile.greyOpacity > 0 && tile.greyOpacity < 1, tile.name);
+    for (const look of ['grey', 'bw', 'color']) wanted.add(w.RRR.tileFile(tile, look));
+  }
+  const there = fs.readdirSync(path.join(ROOT, 'tiles')).filter((f) => f.endsWith('.webp')).map((f) => 'tiles/' + f);
+  assert.deepStrictEqual([...wanted].sort(), there.sort());
+});
+
+test('starts grey; the switch goes to B/W, color and back on the same tile', async () => {
+  const { w, doc } = page(() => ok({ data: [] }));
+  await settle();
+  const ground = doc.getElementById('ground');
+  const radio = (look) => doc.querySelector(`#look [value="${look}"]`);
+  const shows = (tile, look) => ground.style.backgroundImage.includes(w.RRR.tileFile(tile, look));
+  assert.strictEqual(doc.getElementById('look').hidden, false);
+  assert.ok(radio('grey').checked);
+  assert.strictEqual(doc.documentElement.className, 'look-grey');
+  const tile = w.RRR.TILES.find((t) => shows(t, 'grey'));
+  for (const [look, opacity] of [['bw', 1], ['color', 1], ['grey', tile.greyOpacity]]) {
+    radio(look).click();
+    assert.strictEqual(doc.documentElement.className, 'look-' + look);
+    assert.ok(shows(tile, look), look);
+    assert.strictEqual(ground.style.opacity, String(opacity));
+  }
+});
+
+test('the kayaker is not there at first, comes once, leaves, and waits longer next time', async () => {
+  const { w, doc } = page(() => ok({ data: [] }));
+  await settle();
+  const here = () => doc.querySelectorAll('.kayak').length;
+  assert.strictEqual(here(), 0);
+  assert.strictEqual(w.waits.length, 1);
+  assert.ok(w.waits[0].minutes >= 0.5 && w.waits[0].minutes <= 3);
+  Object.defineProperty(doc, 'hidden', { value: false });
+  w.waits[0].run();
+  assert.strictEqual(here(), 1);
+  assert.strictEqual(w.waits.length, 1, 'nothing new is planned while he is here');
+  doc.querySelector('.kayak').dispatchEvent(new w.Event('animationend'));
+  assert.strictEqual(here(), 0);
+  assert.strictEqual(w.waits.length, 2);
+  assert.ok(w.waits[1].minutes >= 5 && w.waits[1].minutes <= 12);
 });
 
 test('every local file the page and stylesheet reference exists', () => {
   const css = fs.readFileSync(path.join(ROOT, 'site.css'), 'utf8');
-  const refs = [...HTML.matchAll(/(?:src|href)="((?:img|gifs|fonts)\/[^"]+|site\.css)"/g), ...css.matchAll(/url\("((?:img|gifs|fonts)\/[^"]+)"\)/g)]
+  const refs = [...HTML.matchAll(/(?:src|href)="((?:img|gifs|tiles|fonts)\/[^"]+|[a-z]+\.(?:css|js))"/g), ...css.matchAll(/url\("((?:img|gifs|tiles|fonts)\/[^"]+)"\)/g)]
     .map((m) => m[1]);
   assert.ok(refs.length >= 10);
   for (const r of refs) assert.ok(fs.existsSync(path.join(ROOT, r)), r);

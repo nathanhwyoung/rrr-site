@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
+  <!-- One dash. site.css repeats it to make the lines above and below the footer. -->
+  <rect x="2.65" y="5.05" width="6.7" height="0.95" fill="#0a0a0a"/>
+</svg>

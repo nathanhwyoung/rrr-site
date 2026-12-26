@@ -43,6 +43,7 @@ remove; the list at the bottom is what to send back.</p>
 <div class="grid" id="grid"></div>
 <div class="out caps" id="out">Nothing marked to remove.</div>
 
+<script src="../tiles.js"></script>
 <script>
 (function () {
   var grid = document.getElementById('grid');
@@ -58,12 +59,10 @@ remove; the list at the bottom is what to send back.</p>
     out.textContent = cut.length ? 'Remove (' + cut.length + '): ' + cut.join(', ') : 'Nothing marked to remove.';
   }
 
-  // Read the live list from index.html, so this page can't drift from the site.
-  fetch('../index.html').then(function (r) { return r.text(); }).then(function (html) {
-    var doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.getElementById('ground').dataset.tiles.split(' ').filter(Boolean).forEach(function (pair) {
-      var p = pair.split(','), file = p[0], op = p[1];
-      var name = file.replace(/^tile_/, '').replace(/\.gif$/, '').replace('_', ' / ');
+  // TILES is the site's own list (../tiles.js), so this page can't drift from it.
+    TILES.forEach(function (tile) {
+      var name = tile.name, op = tile.greyOpacity;
+      var file = name + (tile.hasOwnGrey ? '_grey' : '_bw') + '.webp';
       var t = document.createElement('div');
       t.className = 'tile frame';
       t.dataset.file = file;
@@ -71,7 +70,7 @@ remove; the list at the bottom is what to send back.</p>
         + '<label class="label"><span class="name"></span><span class="caps muted"></span>'
         + '<span><input type="checkbox"> remove</span></label>';
       var layer = t.querySelector('.layer');
-      layer.style.backgroundImage = 'url("../gifs/' + file + '")';
+      layer.style.backgroundImage = 'url("../tiles/' + file + '")';
       layer.style.opacity = op;
       t.querySelector('.name').textContent = name;
       t.querySelector('.caps').textContent = 'op ' + op;
@@ -80,7 +79,6 @@ remove; the list at the bottom is what to send back.</p>
       });
       grid.appendChild(t);
     });
-  });
 })();
 </script>
 </body>
