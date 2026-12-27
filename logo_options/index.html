@@ -46,12 +46,18 @@
   .breathe { animation: breathe 5s ease-in-out infinite alternate; }
   .sway    { animation: sway 6s ease-in-out infinite alternate; }
   .colors  { animation: colors 40s linear infinite; }
-  .flicker { animation: flicker 7s steps(1) infinite; }
+  .flicker { animation: flicker 4s steps(1) infinite; }
   @keyframes float   { from { transform: translateY(1.5%); } to { transform: translateY(-1.5%); } }
   @keyframes breathe { from { transform: scale(.985); } to { transform: scale(1.02); } }
   @keyframes sway    { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
   @keyframes colors  { to { filter: hue-rotate(360deg); } }
-  @keyframes flicker { 0%, 62%, 66%, 90%, 100% { opacity: 1; } 60%, 64% { opacity: .82; } 88% { opacity: .9; } }
+  /* Two bursts of dimming in every loop, with steady light in between. */
+  @keyframes flicker {
+    0%, 9%, 15%, 22%, 58%, 64%, 100% { filter: brightness(1); opacity: 1; }
+    6%, 19%  { filter: brightness(.5); opacity: .75; }
+    12%, 61% { filter: brightness(.7); opacity: .9; }
+    55%      { filter: brightness(.4); opacity: .65; }
+  }
 </style>
 <script src="../tiles.js" defer></script>
 <script src="logos.js" defer></script>
