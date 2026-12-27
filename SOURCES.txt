@@ -22,6 +22,8 @@ fonts/   (all SIL Open Font License 1.1, latin subsets, via Google Fonts)
                            plays, link, at 700. Picked 2026-12-18 in the font
                            auditioner, replacing Martian Mono. From
                            ASSETS/FONTS/families/doto/, not rrr2.
+  workbench-400.woff2      Workbench. The drifting line. Picked by Nathan 2026-12-27.
+                           From ASSETS/FONTS/families/workbench/.
   -> rrr2/fonts/SOURCES.txt
 
 tiles/

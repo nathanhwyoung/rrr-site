@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Tries typefaces for the drifting line, with the color and motion from the
+     real site.css. Click one to see it cross the real page. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drifting line: typefaces</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+@font-face { font-family: "T-syne-mono"; src: url("fonts/audition/syne-mono/syne-mono-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-major-mono-display"; src: url("fonts/audition/major-mono-display/major-mono-display-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-hibur-mono"; src: url("fonts/audition/hibur-mono/hibur-mono-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-victor-mono"; src: url("fonts/audition/victor-mono/victor-mono-italic-400.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: "T-instrument-serif"; src: url("fonts/audition/instrument-serif/instrument-serif-italic-400.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: "T-xanh-mono"; src: url("fonts/audition/xanh-mono/xanh-mono-italic-400.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: "T-bodoni-moda"; src: url("fonts/audition/bodoni-moda/bodoni-moda-italic-400.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: "T-chonburi"; src: url("fonts/audition/chonburi/chonburi-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-unbounded"; src: url("fonts/audition/unbounded/unbounded-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-space-mono"; src: url("fonts/audition/space-mono/space-mono-italic-400.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: "T-workbench"; src: url("fonts/audition/workbench/workbench-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-sixtyfour"; src: url("fonts/audition/sixtyfour/sixtyfour-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-monofett"; src: url("fonts/audition/monofett/monofett-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-handjet"; src: url("fonts/audition/handjet/handjet-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-micro-5"; src: url("fonts/audition/micro-5/micro-5-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-pixelify-sans"; src: url("fonts/audition/pixelify-sans/pixelify-sans-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-dotgothic16"; src: url("fonts/audition/dotgothic16/dotgothic16-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-vt323"; src: url("fonts/audition/vt323/vt323-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-bungee-shade"; src: url("fonts/audition/bungee-shade/bungee-shade-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-silkscreen"; src: url("fonts/audition/silkscreen/silkscreen-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-doto"; src: url("fonts/audition/doto/doto-normal-400.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "T-ibm-plex-mono"; src: url("fonts/audition/ibm-plex-mono/ibm-plex-mono-italic-400.woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+
+body { padding: 16px; }
+.row { display: block; width: 100%; margin-bottom: 14px; border: 1px dashed var(--line); text-align: left; overflow: hidden; }
+.row b { display: block; padding: 4px 8px; font-size: 14px; background: #fff; }
+.half { display: grid; grid-template-columns: 1fr 1fr; }
+.half > div { padding: 18px 12px; overflow: hidden; }
+.half > div:last-child { background: #14202c; }
+.row .drifting-line { position: static; animation: none; }
+#page { position: fixed; inset: 0; z-index: 50; background: #fff; }
+#page iframe { width: 100%; height: 100%; max-width: none; border: 0; }
+#page button { position: fixed; right: 12px; bottom: 12px; padding: 8px 14px; background: #0a0a0a; color: #fff; }
+</style>
+<div id="rows"></div>
+<div id="page" hidden><iframe title="The site"></iframe><button type="button">Back to the list</button></div>
+<script>
+const FONTS = [["syne-mono", "normal"], ["major-mono-display", "normal"], ["hibur-mono", "normal"], ["victor-mono", "italic"], ["instrument-serif", "italic"], ["xanh-mono", "italic"], ["bodoni-moda", "italic"], ["chonburi", "normal"], ["unbounded", "normal"], ["space-mono", "italic"], ["workbench", "normal"], ["sixtyfour", "normal"], ["monofett", "normal"], ["handjet", "normal"], ["micro-5", "normal"], ["pixelify-sans", "normal"], ["dotgothic16", "normal"], ["vt323", "normal"], ["bungee-shade", "normal"], ["silkscreen", "italic"], ["doto", "normal"], ["ibm-plex-mono", "italic"]];
+const WORDS = 'what does it mean to attempt to experience something beautiful in this age of terror?';
+const page = document.getElementById('page'), frame = page.querySelector('iframe');
+function melt(text, doc = document) {
+  const line = doc.createElement('p');
+  line.className = 'drifting-line';
+  [...text].forEach((character, i) => {
+    const letter = doc.createElement('span');
+    letter.className = 'letter'; letter.textContent = character; letter.style.setProperty('--position', i);
+    line.append(letter);
+  });
+  return line;
+}
+FONTS.forEach(([slug, style], i) => {
+  const row = document.createElement('button'), half = document.createElement('div');
+  row.type = 'button'; row.className = 'row'; half.className = 'half';
+  const name = document.createElement('b'); name.textContent = `${i + 1}. ${slug.replace(/-/g, ' ')}`;
+  for (let k = 0; k < 2; k++) {
+    const side = document.createElement('div'), line = melt('to experience something beautiful');
+    line.style.fontFamily = `"T-${slug}"`; line.style.fontStyle = style; side.append(line); half.append(side);
+  }
+  row.append(name, half);
+  row.onclick = () => {
+    page.hidden = false; frame.src = '../index.html';
+    frame.onload = async () => {
+      if (page.hidden) return;
+      const doc = frame.contentDocument, face = [...document.fonts].find((f) => f.family.replace(/"/g, '') === `T-${slug}`);
+      await face.load(); doc.fonts.add(face);
+      const line = melt(WORDS, doc);
+      line.style.fontFamily = `"T-${slug}"`; line.style.fontStyle = style; line.style.top = '45%';
+      doc.body.append(line); line.style.setProperty('--trip', `${(frame.clientWidth + line.offsetWidth) / 60}s`);
+    };
+  };
+  document.getElementById('rows').append(row);
+});
+page.querySelector('button').onclick = () => { page.hidden = true; frame.src = 'about:blank'; };
+</script>
+</html>

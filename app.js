@@ -5,13 +5,14 @@
      2. Ask Mixcloud for every episode, and draw a card for each one.
      3. When a visitor picks an episode, load Mixcloud's own player, and show
         the episode's description on its card if it has one.
-     4. Once in a while, a kayaker paddles by.
+     4. Once in a while, a kayaker paddles by. On very few visits, a line of
+        text drifts across the window.
 
    No episodes are stored on this site. A new upload to Mixcloud shows up here
    the next time someone loads the page.
 
    This file is in the same order: settings, small helpers, episodes, player,
-   background, kayaker, and at the bottom, the part that starts it all. */
+   background, kayaker, drifting lines, and at the bottom, the part that starts it all. */
 
 'use strict';
 
@@ -44,6 +45,20 @@ const MAX_TAGS_PER_CARD = 4;
 // He is meant to be a rare sight, so most short visits won't see him.
 const FIRST_KAYAKER_WAIT = [5, 20];
 const KAYAKER_WAIT = [30, 60];
+
+// A line of text drifts by on very few visits: 1 in this many. When it does, it
+// comes once, this many minutes in.
+const LINE_ODDS = 25;
+const LINE_WAIT = [3, 30];
+
+// How fast a line drifts, in pixels per second.
+const LINE_SPEED = 34;
+
+// The lines that can drift by. Just one for now. To add another, put it on its
+// own row in quotes, with a comma after it.
+const LINES = [
+  'what does it mean to attempt to experience something beautiful in this age of terror?',
+];
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
                 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -413,6 +428,64 @@ function sendKayaker() {
 }
 
 
+/* ---- The drifting lines ---------------------------------------------------
+
+   Most visitors will never see this. On 1 visit in 25, a line of text drifts
+   across the window from right to left, once. How it looks is in site.css.
+
+   To see it for certain, add #line to the end of the site's address and reload. */
+
+function maybeScheduleLine() {
+  if (window.location.hash === '#line') {
+    setTimeout(sendLine, 1000);
+  } else if (Math.random() < 1 / LINE_ODDS) {
+    waitForLine();
+  }
+}
+
+function waitForLine() {
+  setTimeout(sendLine, randomBetween(...LINE_WAIT) * 60 * 1000);
+}
+
+async function sendLine() {
+  // If the visitor is in another tab, or the kayaker is here, try again later.
+  if (document.hidden || document.querySelector('.kayak')) {
+    waitForLine();
+    return;
+  }
+
+  // Its typeface is only downloaded now, because most visits never need it.
+  if (document.fonts) await document.fonts.load('30px "Workbench"').catch(() => {});
+
+  const text = LINES[Math.floor(Math.random() * LINES.length)];
+  const line = prefersNoMotion()
+    ? makeElement('p', 'drifting-line in-place', text)   // fades in and out without moving
+    : makeWavyLine(text);
+  line.style.top = `${randomBetween(20, 70)}%`;
+  document.body.append(line);
+
+  // Long lines and wide windows take longer to cross, so the speed is the same.
+  line.style.setProperty('--trip', `${(window.innerWidth + line.offsetWidth) / LINE_SPEED}s`);
+
+  line.addEventListener('animationend', () => line.remove());
+}
+
+/* Put every letter in its own box, so each can stretch and bob a little later
+   than the one before it. Screen readers get the whole line, not the loose letters. */
+function makeWavyLine(text) {
+  const line = makeElement('p', 'drifting-line');
+  line.setAttribute('role', 'img');
+  line.setAttribute('aria-label', text);
+
+  [...text].forEach((character, position) => {
+    const letter = makeElement('span', 'letter', character);
+    letter.style.setProperty('--position', position);
+    line.append(letter);
+  });
+  return line;
+}
+
+
 /* ---- Start --------------------------------------------------------------- */
 
 // index.html loads this file with "defer", so the page is ready by now.
@@ -420,3 +493,4 @@ setUpBackground();
 setUpPlayer();
 showEpisodes();
 scheduleKayaker(FIRST_KAYAKER_WAIT);
+maybeScheduleLine();

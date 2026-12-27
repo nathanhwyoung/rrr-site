@@ -14,7 +14,7 @@ const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 // Both files as one script, as the browser effectively sees them. The last line
 // hands the tests the pieces they check directly.
-const APP = [read('tiles.js'), read('app.js'), 'window.RRR = { TILES, PLAYER_URL, tileFile, formatDuration, formatDate };'].join('\n');
+const APP = [read('tiles.js'), read('app.js'), 'window.RRR = { LINES, TILES, PLAYER_URL, tileFile, formatDuration, formatDate };'].join('\n');
 
 function ep(i, extra) {
   return Object.assign({
@@ -30,7 +30,7 @@ function ep(i, extra) {
 }
 
 // pages: array of API bodies, served in order; or a function(url) -> Response-ish
-function page(fetchImpl, { still = false } = {}) {
+function page(fetchImpl, { still = false, random } = {}) {
   const dom = new JSDOM(HTML, { runScripts: 'outside-only', url: 'https://www.riversruleradio.net/' });
   const w = dom.window;
   w.waits = [];   // the kayaker's timers, held here so a test can run them by hand
@@ -38,6 +38,7 @@ function page(fetchImpl, { still = false } = {}) {
   w.matchMedia = () => ({ matches: still });   // jsdom has no screen settings
   const calls = [];
   w.fetch = (url) => { calls.push(url); return Promise.resolve(fetchImpl(url, calls.length)); };
+  if (random !== undefined) w.Math.random = () => random;   // to test what is left to chance
   w.eval(APP);
   return { w, doc: w.document, calls };
 }
@@ -262,18 +263,61 @@ test('starts grey; the switch goes to B/W, color and back on the same tile', asy
 test('the kayaker is not there at first, comes once, leaves, and waits longer next time', async () => {
   const { w, doc } = page(() => ok({ data: [] }));
   await settle();
+  const waits = () => w.waits.filter((wait) => wait.run.name === 'sendKayaker');
   const here = () => doc.querySelectorAll('.kayak').length;
   assert.strictEqual(here(), 0);
-  assert.strictEqual(w.waits.length, 1);
-  assert.ok(w.waits[0].minutes >= 5 && w.waits[0].minutes <= 20);
+  assert.strictEqual(waits().length, 1);
+  assert.ok(waits()[0].minutes >= 5 && waits()[0].minutes <= 20);
   Object.defineProperty(doc, 'hidden', { value: false });
-  w.waits[0].run();
+  waits()[0].run();
   assert.strictEqual(here(), 1);
-  assert.strictEqual(w.waits.length, 1, 'nothing new is planned while he is here');
+  assert.strictEqual(waits().length, 1, 'nothing new is planned while he is here');
   doc.querySelector('.kayak').dispatchEvent(new w.Event('animationend'));
   assert.strictEqual(here(), 0);
-  assert.strictEqual(w.waits.length, 2);
-  assert.ok(w.waits[1].minutes >= 30 && w.waits[1].minutes <= 60);
+  assert.strictEqual(waits().length, 2);
+  assert.ok(waits()[1].minutes >= 30 && waits()[1].minutes <= 60);
+});
+
+const lineWaits = (w) => w.waits.filter((wait) => wait.run.name === 'sendLine');
+
+test('most visits never get a line', async () => {
+  const { w } = page(() => ok({ data: [] }), { random: 0.05 });
+  await settle();
+  assert.strictEqual(lineWaits(w).length, 0);
+});
+
+test('on a lucky visit a line drifts by once, and not while the kayaker is here', async () => {
+  const { w, doc } = page(() => ok({ data: [] }), { random: 0.01 });
+  await settle();
+  Object.defineProperty(doc, 'hidden', { value: false });
+  const line = () => doc.querySelector('.drifting-line');
+  assert.strictEqual(line(), null);
+  assert.ok(lineWaits(w)[0].minutes >= 3 && lineWaits(w)[0].minutes <= 30);
+
+  const kayaker = doc.createElement('img');
+  kayaker.className = 'kayak';
+  doc.body.append(kayaker);
+  lineWaits(w)[0].run();
+  await settle();
+  assert.strictEqual(line(), null, 'waits its turn');
+  kayaker.remove();
+
+  lineWaits(w)[1].run();
+  await settle();
+  assert.ok(w.RRR.LINES.includes(line().textContent), 'the letters still spell the line');
+  assert.strictEqual(line().getAttribute('aria-label'), line().textContent);
+  line().dispatchEvent(new w.Event('animationend'));
+  assert.strictEqual(line(), null);
+  assert.strictEqual(lineWaits(w).length, 2, 'it does not come back');
+});
+
+test('with motion turned off, a line fades in place', async () => {
+  const { w, doc } = page(() => ok({ data: [] }), { still: true, random: 0.01 });
+  await settle();
+  Object.defineProperty(doc, 'hidden', { value: false });
+  lineWaits(w)[0].run();
+  await settle();
+  assert.ok(doc.querySelector('.drifting-line').classList.contains('in-place'));
 });
 
 test('every local file the page and stylesheet reference exists', () => {

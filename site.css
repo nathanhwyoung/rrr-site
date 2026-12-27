@@ -17,6 +17,7 @@
      9. Episodes
     10. Footer
     11. The kayaker
+    12. The drifting lines
 
    Rules inside "@media (min-width: ...)" only apply to screens at least that
    wide; "max-width" means at most that wide. */
@@ -64,6 +65,15 @@
   font-family: "Doto";
   src: url("fonts/doto-var.woff2") format("woff2");
   font-weight: 100 900;
+  font-display: swap;
+}
+
+
+/* Only the drifting line uses this one. */
+@font-face {
+  font-family: "Workbench";
+  src: url("fonts/workbench-400.woff2") format("woff2");
+  font-weight: 400;
   font-display: swap;
 }
 
@@ -695,4 +705,93 @@ body {
   .kayak { width: 84px; }
   .kayak-player { right: 12px; }
   .kayak-footer { left: calc(50% - 42px); }   /* half of him again */
+}
+
+
+/* ==== 12. The drifting lines ===============================================
+
+   app.js sends one across the window on very few visits. It works out how long the
+   trip takes (--trip), and numbers the letters (--position).
+
+   Several slow movements run at once. Their lengths don't divide into each
+   other, so together they never seem to repeat. */
+
+.drifting-line {
+  position: fixed;
+  left: 0;
+  z-index: 30;   /* in front of everything, like the kayaker */
+  margin: 0;
+  font-family: "Workbench", var(--f-head);
+  font-size: 34px;
+  line-height: 1.3;
+  white-space: pre;       /* stays on one row, however long it is */
+  color: #ff5fd2;
+  opacity: .5;            /* how faded it is */
+  pointer-events: none;   /* clicks go through it */
+  animation:
+    drift-past var(--trip, 90s) linear,
+    rise 19s ease-in-out infinite alternate;
+}
+
+@keyframes drift-past {
+  from { transform: translateX(100vw); }
+  to { transform: translateX(-100%); }
+}
+
+@keyframes rise {
+  from { translate: 0 -16px; }
+  to { translate: 0 16px; }
+}
+
+/* A minus delay starts a letter partway in, so the movements run along the line
+   as waves. */
+.drifting-line .letter {
+  display: inline-block;
+  animation:
+    stretch 6.7s ease-in-out calc(var(--position) * -.29s) infinite alternate,
+    bob 5.3s ease-in-out calc(var(--position) * -.23s) infinite alternate,
+    tilt 7.9s ease-in-out calc(var(--position) * -.37s) infinite alternate,
+    glow 31s linear calc(var(--position) * -.3s) infinite;
+}
+
+@keyframes stretch {
+  from { scale: 1.08 .72; }
+  to { scale: .92 1.35; }
+}
+
+@keyframes bob {
+  from { translate: 0 -7px; }
+  to { translate: 0 7px; }
+}
+
+@keyframes tilt {
+  from { rotate: -7deg; }
+  to { rotate: 7deg; }
+}
+
+/* Highlighter colors: pink, orange, green, aqua, violet. */
+@keyframes glow {
+  0%, 100% { color: #ff4fd0; }
+  20% { color: #ff8a3d; }
+  45% { color: #5dff4f; }
+  65% { color: #1ff0d8; }
+  85% { color: #b06bff; }
+}
+
+@media (max-width: 639px) {
+  .drifting-line { font-size: 27px; }
+}
+
+/* For people whose device is set to avoid motion. */
+.drifting-line.in-place {
+  right: 0;
+  padding: 0 24px;
+  text-align: center;
+  white-space: normal;
+  animation: fade-by 14s linear;
+}
+
+@keyframes fade-by {
+  0%, 100% { opacity: 0; }
+  20%, 80% { opacity: .5; }
 }
