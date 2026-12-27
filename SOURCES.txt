@@ -46,6 +46,9 @@ img/
   frame*.svg, dash.svg     The typed-character borders, made for this site.
   rrr-logo-balloon.webp    The station's logo at the top of the page, shrunk from
                            RRR/logos/RRR_CIRCLE3D_color.png.
+  logos/                   The same logo with an empty edge around it
+                           (original.webp), and four lo-fi versions made by
+                           _tools/make_site_logos.py. app.js picks one per visit.
   rrr-logo.jpg, rrr-banner.jpg
                            From the old header. Not used on the page now, only
                            by _tools/.

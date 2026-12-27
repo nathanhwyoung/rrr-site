@@ -1,18 +1,21 @@
 /* RIVERS RULE RADIO: everything on the page that moves or changes.
 
    What happens on each visit:
-     1. Pick one background tile at random (the list is in tiles.js).
+     1. Pick one background tile at random (the list is in tiles.js), and one
+        version of the logo.
      2. Ask Mixcloud for every episode, and draw a card for each one.
-     3. When a visitor picks an episode, load Mixcloud's own player, and show
+     3. Ask Mixcloud for the station's playlists. Each one is a show, and gets
+        a button and a page of its own.
+     4. When a visitor picks an episode, load Mixcloud's own player, and show
         the episode's description on its card if it has one.
-     4. Once in a while, a kayaker paddles by. On very few visits, a line of
+     5. Once in a while, a kayaker paddles by. On some visits, a line of
         text drifts across the window.
 
-   No episodes are stored on this site. A new upload to Mixcloud shows up here
-   the next time someone loads the page.
+   No episodes or shows are stored on this site. A new upload or playlist on
+   Mixcloud shows up here the next time someone loads the page.
 
-   This file is in the same order: settings, small helpers, episodes, player,
-   background, kayaker, drifting lines, and at the bottom, the part that starts it all. */
+   This file is in the same order: settings, small helpers, episodes, shows, player,
+   background, logo, kayaker, drifting lines, and at the bottom, the part that starts it all. */
 
 'use strict';
 
@@ -24,6 +27,9 @@ const MIXCLOUD_PROFILE = 'https://www.mixcloud.com/RiversRuleRadio/';
 // Mixcloud's public list of episodes. It needs no password or key, and gives
 // at most 100 episodes at a time.
 const EPISODES_URL = 'https://api.mixcloud.com/RiversRuleRadio/cloudcasts/?limit=100';
+
+// The station's playlists. Each one is a show.
+const PLAYLISTS_URL = 'https://api.mixcloud.com/RiversRuleRadio/playlists/?limit=100';
 
 // Where to ask about a single episode. Mixcloud's name for the episode is added
 // to the end.
@@ -46,18 +52,32 @@ const MAX_TAGS_PER_CARD = 4;
 const FIRST_KAYAKER_WAIT = [5, 20];
 const KAYAKER_WAIT = [30, 60];
 
-// A line of text drifts by on very few visits: 1 in this many. When it does, it
-// comes once, this many minutes in.
-const LINE_ODDS = 25;
-const LINE_WAIT = [3, 30];
-
-// How fast a line drifts, in pixels per second.
+// How fast a line of text drifts by, in pixels per second.
 const LINE_SPEED = 34;
 
-// The lines that can drift by. Just one for now. To add another, put it on its
-// own row in quotes, with a comma after it.
+// The lines of text that can drift by. Each has its own chance on every visit,
+// and comes once at most.
+//   odds   1 visit in this many gets it
+//   wait   how many minutes in, somewhere between these two numbers
 const LINES = [
-  'what does it mean to attempt to experience something beautiful in this age of terror?',
+  { text: 'what does it mean to attempt to experience something beautiful in this age of terror?', odds: 25, wait: [3, 30] },
+  { text: 'we like to play music for you', odds: 4, wait: [1, 10] },
+];
+
+// The versions of the logo. Each visit gets one.
+//   odds    how many visits out of 100 get this one. They should add up to 100.
+//   file    the picture
+//   still   the same picture without movement, for visitors who avoid motion.
+//           Only needed if the picture itself moves.
+//   style   how site.css treats it: "smooth" is the balloon drawing, "pixels"
+//           keeps blocky ones blocky, and "colors" makes the colors slowly change
+//   ripple  true if it should move as if seen through water
+const LOGOS = [
+  { name: 'original', odds: 80, file: 'img/logos/original.webp', style: 'smooth', ripple: true },
+  { name: 'cga', odds: 5, file: 'img/logos/cga.webp', style: 'pixels', ripple: true },
+  { name: 'one_bit', odds: 5, file: 'img/logos/one_bit.webp', still: 'img/logos/one_bit_still.webp', style: 'pixels' },
+  { name: 'split_channels', odds: 5, file: 'img/logos/split_channels.webp', style: 'pixels colors' },
+  { name: 'topo', odds: 5, file: 'img/logos/topo.webp', still: 'img/logos/topo_still.webp', style: 'pixels' },
 ];
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
@@ -110,24 +130,25 @@ function makeElement(tag, className, text) {
 
 /* ---- Episodes: get them from Mixcloud ------------------------------------ */
 
-/* Get every episode, newest first.
+/* Get a whole list from Mixcloud: episodes (newest first), playlists, or the
+   episodes in a playlist.
 
-   Mixcloud sends them in batches. Each batch includes the address of the next
+   Mixcloud sends lists in batches. Each batch includes the address of the next
    one, so keep following those until there are no more. */
-async function fetchEpisodes() {
-  const episodes = [];
-  let nextUrl = EPISODES_URL;
+async function fetchList(address) {
+  const items = [];
+  let nextUrl = address;
 
   for (let batch = 1; nextUrl && batch <= MAX_BATCHES; batch++) {
     const response = await fetch(nextUrl);
     if (!response.ok) throw new Error(`Mixcloud answered ${response.status}`);
 
     const result = await response.json();
-    episodes.push(...(result.data || []));
+    items.push(...(result.data || []));
     nextUrl = result.paging && result.paging.next;
   }
 
-  return episodes;
+  return items;
 }
 
 
@@ -230,9 +251,10 @@ async function showEpisodes() {
   const count = document.getElementById('archive-count');
 
   try {
-    const episodes = await fetchEpisodes();
+    const episodes = await fetchList(EPISODES_URL);
     archive.replaceChildren(...episodes.map(makeCard));   // replaces "Tuning in..."
     count.textContent = countOf(episodes.length, 'episode');
+    await setUpShows();
   } catch (error) {
     console.error(error);
 
@@ -242,6 +264,102 @@ async function showEpisodes() {
     const message = makeElement('p', 'archive-status caps muted');
     message.append('Couldn’t reach Mixcloud just now. Every show is on ', link, '.');
     archive.replaceChildren(message);
+  }
+}
+
+
+/* ---- Shows ----------------------------------------------------------------
+
+   To put an episode in a show, add it to that show's playlist on Mixcloud. To
+   start a new show, make a new playlist. Nothing here needs to change.
+
+   Show pages aren't separate files. Each has its own address, such as
+   #show/bundle-of-joy, and opening one hides the episodes from other shows.
+   The page never reloads, so whatever is playing keeps playing. */
+
+/* Get the shows: [{ slug, name, url, episodeKeys }, ...], in ABC order. */
+async function fetchShows() {
+  const playlists = await fetchList(PLAYLISTS_URL);
+
+  const shows = await Promise.all(playlists.map(async (playlist) => {
+    try {
+      const episodes = await fetchList(`${EPISODE_URL}${playlist.key}cloudcasts/?limit=100`);
+      return {
+        slug: playlist.slug,
+        name: playlist.name,
+        url: playlist.url,
+        episodeKeys: new Set(episodes.map((episode) => episode.key)),
+      };
+    } catch (error) {
+      console.error(error);   // leave out this one show, and keep the rest
+      return null;
+    }
+  }));
+
+  return shows
+    .filter((show) => show && cardsIn(show).length > 0)   // skips playlists of other stations' mixes
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/* The cards on the page that belong to a show. */
+function cardsIn(show) {
+  const cards = [...document.querySelectorAll('#archive .show')];
+  return cards.filter((card) => show.episodeKeys.has(card.dataset.feed));
+}
+
+/* Add the row of show buttons, and open the show in the address, if any. If
+   Mixcloud won't give us the playlists, the full list of episodes still works. */
+async function setUpShows() {
+  let shows = [];
+  try {
+    shows = await fetchShows();
+  } catch (error) {
+    console.error(error);
+  }
+  if (shows.length === 0) return;
+
+  const nav = document.getElementById('shows');
+  nav.append(makeShowLink('All', '#all'));
+  for (const show of shows) nav.append(makeShowLink(show.name, `#show/${show.slug}`));
+  nav.hidden = false;
+
+  const openFromAddress = () => {
+    const slug = decodeURIComponent(window.location.hash).replace(/^#show\//, '');
+    openShow(shows.find((show) => show.slug === slug));
+  };
+  window.addEventListener('hashchange', openFromAddress);   // a button, or the Back button
+  openFromAddress();
+}
+
+function makeShowLink(name, address) {
+  const link = makeElement('a', 'show-link frame-sm', name);
+  link.href = address;
+  return link;
+}
+
+/* Show one show's episodes, or every episode if no show is given. */
+function openShow(show) {
+  const cards = [...document.querySelectorAll('#archive .show')];
+  const visible = show ? cardsIn(show) : cards;
+  for (const card of cards) card.hidden = !visible.includes(card);
+
+  document.getElementById('archive-name').textContent = show ? show.name : 'Episodes';
+  document.getElementById('archive-count').textContent = countOf(visible.length, 'episode');
+  document.title = show ? `${show.name} | Rivers Rule Radio` : 'Rivers Rule Radio';
+
+  const mixcloudLink = document.getElementById('show-mixcloud');
+  mixcloudLink.hidden = !show;
+  if (show) mixcloudLink.href = show.url;
+
+  const nav = document.getElementById('shows');
+  const address = show ? `#show/${show.slug}` : '#all';
+  for (const link of nav.querySelectorAll('.show-link')) {
+    if (link.getAttribute('href') === address) {
+      link.setAttribute('aria-current', 'page');
+      nav.scrollLeft = link.offsetLeft - nav.offsetLeft - 40;   // on phones, slide it into view
+    } else {
+      link.removeAttribute('aria-current');
+    }
   }
 }
 
@@ -348,6 +466,72 @@ function setUpBackground() {
 }
 
 
+/* ---- The logo -------------------------------------------------------------
+
+   To see a certain one, add its name to the end of the site's address, like this:
+   ?logo=topo */
+
+function setUpLogo() {
+  const wanted = new URLSearchParams(window.location.search).get('logo');
+  const logo = LOGOS.find((one) => one.name === wanted) || pickLogo();
+  const still = prefersNoMotion();
+
+  const image = document.getElementById('logo');
+  if (logo.ripple && !still) {
+    image.addEventListener('load', () => rippleLogo(image), { once: true });
+  }
+  image.src = still && logo.still ? logo.still : logo.file;
+  image.className = `logo ${logo.style}`;
+  image.hidden = false;
+}
+
+/* Pick a logo by its odds: choose a number from 0 to 100, then count through the
+   list until the odds so far add up to more than that. */
+function pickLogo() {
+  const number = Math.random() * 100;
+  let total = 0;
+  return LOGOS.find((logo) => (total += logo.odds) > number) || LOGOS[0];
+}
+
+/* Make the logo look like it is under water. This swaps the picture for a canvas,
+   and redraws it 12 times a second, one row of pixels at a time, with each row
+   pushed a little to the left or right. */
+function rippleLogo(image) {
+  const width = image.naturalWidth;
+  const height = image.naturalHeight;
+
+  const canvas = makeElement('canvas', image.className);
+  canvas.width = width;
+  canvas.height = height;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', image.alt);
+  const context = canvas.getContext('2d');
+
+  function draw(seconds) {
+    context.clearRect(0, 0, width, height);
+    for (let row = 0; row < height; row++) {
+      // Two waves, a slow wide one and a small one going the other way.
+      const y = row / height;
+      const push = Math.sin(y * 14 + seconds * 1.1) * 0.011 + Math.sin(y * 31 - seconds * 0.8) * 0.005;
+      context.drawImage(image, 0, row, width, 1, Math.round(push * width), row, width, 1);
+    }
+  }
+
+  let lastDrawn = 0;
+  function tick(now) {   // "now" is in milliseconds
+    if (now - lastDrawn > 80 && isOnScreen('.masthead')) {
+      lastDrawn = now;
+      draw(now / 1000);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  draw(performance.now() / 1000);
+  image.replaceWith(canvas);
+  requestAnimationFrame(tick);
+}
+
+
 /* ---- The kayaker ----------------------------------------------------------
 
    A small surprise. Now and then he turns up in one of three places, chosen at
@@ -430,34 +614,39 @@ function sendKayaker() {
 
 /* ---- The drifting lines ---------------------------------------------------
 
-   Most visitors will never see this. On 1 visit in 25, a line of text drifts
-   across the window from right to left, once. How it looks is in site.css.
+   On some visits, a line of text drifts across the window from right to left,
+   once. The lines, and how often each one comes, are in the settings at the top.
+   How they look is in site.css.
 
-   To see it for certain, add #line to the end of the site's address and reload. */
+   To see one for certain, add #line-1 (the first in the list) or #line-2 (the
+   second) to the end of the site's address and reload. */
 
-function maybeScheduleLine() {
-  if (window.location.hash === '#line') {
-    setTimeout(sendLine, 1000);
-  } else if (Math.random() < 1 / LINE_ODDS) {
-    waitForLine();
-  }
+function maybeScheduleLines() {
+  LINES.forEach((line, position) => {
+    if (window.location.hash === `#line-${position + 1}`) {
+      setTimeout(sendLine, 1000, line);   // after one second, run sendLine(line)
+    } else if (Math.random() < 1 / line.odds) {
+      waitForLine(line);
+    }
+  });
 }
 
-function waitForLine() {
-  setTimeout(sendLine, randomBetween(...LINE_WAIT) * 60 * 1000);
+function waitForLine(line) {
+  setTimeout(sendLine, randomBetween(...line.wait) * 60 * 1000, line);
 }
 
-async function sendLine() {
-  // If the visitor is in another tab, or the kayaker is here, try again later.
-  if (document.hidden || document.querySelector('.kayak')) {
-    waitForLine();
+async function sendLine(chosen) {
+  // If the visitor is in another tab, or the kayaker or another line is here, try
+  // again later.
+  if (document.hidden || document.querySelector('.kayak, .drifting-line')) {
+    waitForLine(chosen);
     return;
   }
 
   // Its typeface is only downloaded now, because most visits never need it.
   if (document.fonts) await document.fonts.load('30px "Workbench"').catch(() => {});
 
-  const text = LINES[Math.floor(Math.random() * LINES.length)];
+  const { text } = chosen;
   const line = prefersNoMotion()
     ? makeElement('p', 'drifting-line in-place', text)   // fades in and out without moving
     : makeWavyLine(text);
@@ -490,7 +679,8 @@ function makeWavyLine(text) {
 
 // index.html loads this file with "defer", so the page is ready by now.
 setUpBackground();
+setUpLogo();
 setUpPlayer();
 showEpisodes();
 scheduleKayaker(FIRST_KAYAKER_WAIT);
-maybeScheduleLine();
+maybeScheduleLines();

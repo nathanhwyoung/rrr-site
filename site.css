@@ -228,21 +228,49 @@ body {
 /* ==== 6. Top of the page ================================================== */
 
 /* Just the logo, sitting right on the background. */
-.masthead { padding: 24px 0 20px; }
+.masthead { padding: 44px 0 20px; }   /* above and below the logo */
 
-.logo {
-  width: 260px;
-  height: auto;
+/* The space for the logo. It is always the same, so the page doesn't jump when
+   the picture arrives. */
+.masthead h1 {
+  display: grid;
+  place-content: center;   /* the picture is bigger than this space, so it sticks out evenly all around */
+  grid-template-columns: 100%;
+  justify-items: center;
+  width: 240px;
+  height: 240px;
   margin: 0 auto;
 }
 
 @media (min-width: 640px) {
-  .logo { width: 340px; }
+  .masthead h1 { width: 315px; height: 315px; }
 }
 
-/* In Grey, the logo and the background are both pale, so a soft shadow lifts the
-   letters off it. The numbers are: sideways, down, blur, and how dark (0 to 1). */
-.look-grey .logo {
+/* The pictures have an empty edge around the letters, which gives them room to
+   move. Making the picture bigger than its space brings the letters to full size. */
+.logo {
+  width: 119%;
+  max-width: none;
+  height: auto;
+}
+
+.logo.pixels { image-rendering: pixelated; }
+
+/* Every color slowly turns into the others and back, once every 40 seconds. */
+.logo.colors { animation: logo-colors 40s linear infinite; }
+
+@keyframes logo-colors {
+  to { filter: hue-rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo.colors { animation: none; }
+}
+
+/* In Grey, the balloon logo and the background are both pale, so a soft shadow
+   lifts the letters off it. The blocky versions are strong enough without it. The
+   numbers are: sideways, down, blur, and how dark (0 to 1). */
+.look-grey .logo.smooth {
   filter: drop-shadow(0 5px 7px rgb(0 0 0 / .55));
 }
 
@@ -450,6 +478,54 @@ body {
   color: var(--muted-2);
   font-size: 14px;
   line-height: 20px;
+}
+
+/* The row of show buttons. */
+.shows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.show-link {
+  padding: 2px 6px;
+  background-color: #fff;   /* not "background", which would undo the see-through border */
+  color: var(--muted-2);
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.show-link:hover { color: var(--ink); text-decoration: underline; }
+
+/* The show that is open. */
+.show-link[aria-current] {
+  background-color: var(--ink);
+  color: #fff;
+}
+
+.show-link:focus-visible {
+  outline: 2px solid var(--rec);
+  outline-offset: 2px;
+}
+
+/* On phones the shows stay on one row, and slide sideways. */
+@media (max-width: 559px) {
+  .shows {
+    flex-wrap: nowrap;
+    margin-inline: -16px;   /* out to the edges of the screen */
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .show-link {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 /* The list of cards. The background shows through the gaps between them. */
@@ -710,7 +786,7 @@ body {
 
 /* ==== 12. The drifting lines ===============================================
 
-   app.js sends one across the window on very few visits. It works out how long the
+   app.js sends one across the window on some visits. It works out how long the
    trip takes (--trip), and numbers the letters (--position).
 
    Several slow movements run at once. Their lengths don't divide into each

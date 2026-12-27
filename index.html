@@ -48,9 +48,13 @@
   <!-- ==== Top of the page: the logo ==== -->
 
   <!-- The logo is the station's name, so it is also the page's main heading.
-       "alt" is what screen readers say. -->
+       "alt" is what screen readers say. There are several versions of the logo,
+       and app.js picks one at random on each visit. -->
   <header class="masthead">
-    <h1><img src="img/rrr-logo-balloon.webp" alt="Rivers Rule Radio" class="logo" width="800" height="794"></h1>
+    <h1>
+      <img id="logo" alt="Rivers Rule Radio" class="logo" hidden>
+      <noscript><img src="img/logos/original.webp" alt="Rivers Rule Radio" class="logo"></noscript>
+    </h1>
   </header>
 
   <!-- ==== Player: stays at the top of the screen while you scroll ==== -->
@@ -78,8 +82,10 @@
     <!-- One line: the heading on the left, the color switch on the right. -->
     <div class="archive-top">
       <div class="archive-head">
-        <h2 class="archive-name">Episodes</h2>
+        <h2 id="archive-name" class="archive-name">Episodes</h2>
         <span id="archive-count" class="caps muted"></span>
+        <!-- Only on a show's page: its playlist on Mixcloud. -->
+        <a id="show-mixcloud" class="show-meta" target="_blank" rel="noopener" hidden>mixcloud &rarr;</a>
       </div>
 
       <!-- The Grey / B/W / Color switch. Hidden until app.js is running, because it does nothing without it. -->
@@ -89,6 +95,10 @@
         <label><input type="radio" name="look" value="color" autocomplete="off"><span>Color</span></label>
       </div>
     </div>
+
+    <!-- One button per show. app.js adds them, from the station's playlists on
+         Mixcloud, and hides this if there are none. -->
+    <nav id="shows" class="shows" aria-label="Shows" hidden></nav>
 
     <div id="archive" class="archive" aria-live="polite">
       <p class="archive-status caps muted">Tuning in&hellip;</p>

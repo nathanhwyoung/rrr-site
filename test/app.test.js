@@ -14,7 +14,7 @@ const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 // Both files as one script, as the browser effectively sees them. The last line
 // hands the tests the pieces they check directly.
-const APP = [read('tiles.js'), read('app.js'), 'window.RRR = { LINES, TILES, PLAYER_URL, tileFile, formatDuration, formatDate };'].join('\n');
+const APP = [read('tiles.js'), read('app.js'), 'window.RRR = { LINES, LOGOS, TILES, PLAYER_URL, tileFile, formatDuration, formatDate };'].join('\n');
 
 function ep(i, extra) {
   return Object.assign({
@@ -30,14 +30,15 @@ function ep(i, extra) {
 }
 
 // pages: array of API bodies, served in order; or a function(url) -> Response-ish
-function page(fetchImpl, { still = false, random } = {}) {
-  const dom = new JSDOM(HTML, { runScripts: 'outside-only', url: 'https://www.riversruleradio.net/' });
+function page(fetchImpl, { still = false, random, search = '' } = {}) {
+  const dom = new JSDOM(HTML, { runScripts: 'outside-only', url: `https://www.riversruleradio.net/${search}` });
   const w = dom.window;
   w.waits = [];   // the kayaker's timers, held here so a test can run them by hand
-  w.setTimeout = (run, ms) => { w.waits.push({ run, minutes: ms / 60000 }); };
+  w.setTimeout = (run, ms, ...given) => { w.waits.push({ run, given, minutes: ms / 60000 }); };
   w.matchMedia = () => ({ matches: still });   // jsdom has no screen settings
   const calls = [];
-  w.fetch = (url) => { calls.push(url); return Promise.resolve(fetchImpl(url, calls.length)); };
+  // The playlists have tests of their own, so they aren't counted in calls.
+  w.fetch = (url) => { if (!url.includes('/playlists/')) calls.push(url); return Promise.resolve(fetchImpl(url, calls.length)); };
   if (random !== undefined) w.Math.random = () => random;   // to test what is left to chance
   w.eval(APP);
   return { w, doc: w.document, calls };
@@ -90,7 +91,7 @@ test('a title is text, never markup', async () => {
 });
 
 test('follows paging.next until it runs out', async () => {
-  const { doc, calls } = page((url, n) => n === 1
+  const { doc, calls } = page((url, n) => url.includes('/playlists/') ? ok({ data: [] }) : n === 1
     ? ok({ data: [ep(1), ep(2)], paging: { next: 'https://api.mixcloud.com/next-page' } })
     : ok({ data: [ep(3)], paging: {} }));
   await settle();
@@ -103,7 +104,8 @@ test('follows paging.next until it runs out', async () => {
 });
 
 test('a paging loop stops at the guard', async () => {
-  const { calls } = page(() => ok({ data: [ep(1)], paging: { next: 'https://api.mixcloud.com/again' } }));
+  const { calls } = page((url) => url.includes('/playlists/') ? ok({ data: [] })
+    : ok({ data: [ep(1)], paging: { next: 'https://api.mixcloud.com/again' } }));
   await settle(); await settle();
   assert.strictEqual(calls.length, 50);
 });
@@ -202,6 +204,64 @@ test('if a description fails to load, the show still plays and the next pick ret
   assert.strictEqual(doc.querySelector('.show-description').textContent, 'Hello');
 });
 
+// Answers with these episodes, and these playlists: { slug: [episode keys] }.
+const withShows = (episodes, playlists) => (url) => {
+  if (url.includes('/RiversRuleRadio/cloudcasts/')) return ok({ data: episodes });
+  if (url.includes('/playlists/?')) {
+    return ok({ data: Object.keys(playlists).map((slug) => ({
+      slug, name: slug.toUpperCase(), key: `/RiversRuleRadio/playlists/${slug}/`, url: `https://www.mixcloud.com/x/${slug}/`,
+    })) });
+  }
+  const slug = /playlists\/([^/]+)\/cloudcasts/.exec(url)?.[1];
+  if (playlists[slug] === 'broken') return { ok: false, status: 503 };
+  return ok({ data: (playlists[slug] || []).map((key) => ({ key })) });
+};
+const key = (i) => `/RiversRuleRadio/ep-${i}/`;
+const visibleTitles = (doc) => [...doc.querySelectorAll('.show:not([hidden]) .show-play')].map((b) => b.textContent);
+
+test('each playlist becomes a show with its own page, and All brings everything back', async () => {
+  const { w, doc } = page(withShows([ep(1), ep(2), ep(3)], { zeta: [key(2)], alpha: [key(3), key(1)] }));
+  await settle();
+  const go = (address) => {   // page() holds the timers jsdom uses to announce this
+    w.location.hash = address;
+    w.dispatchEvent(new w.Event('hashchange'));
+  };
+  const links = [...doc.querySelectorAll('#shows a')];
+  assert.deepStrictEqual(links.map((l) => l.textContent), ['All', 'ALPHA', 'ZETA']);
+  assert.strictEqual(doc.getElementById('shows').hidden, false);
+  assert.strictEqual(visibleTitles(doc).length, 3);
+
+  doc.querySelectorAll('.show')[1].querySelector('.show-play').click();   // play one, then go elsewhere
+  const playing = doc.getElementById('deck-frame').src;
+  go('#show/alpha');
+  await settle();
+  assert.deepStrictEqual(visibleTitles(doc), ['Episode 1', 'Episode 3'], 'newest first, whatever order the playlist is in');
+  assert.strictEqual(doc.getElementById('archive-name').textContent, 'ALPHA');
+  assert.strictEqual(doc.getElementById('archive-count').textContent, '2 episodes');
+  assert.strictEqual(doc.getElementById('show-mixcloud').href, 'https://www.mixcloud.com/x/alpha/');
+  assert.strictEqual(doc.querySelector('#shows [aria-current]').textContent, 'ALPHA');
+  assert.strictEqual(doc.getElementById('deck-frame').src, playing, 'the music keeps going');
+
+  go('#all');
+  await settle();
+  assert.strictEqual(visibleTitles(doc).length, 3);
+  assert.strictEqual(doc.getElementById('archive-name').textContent, 'Episodes');
+  assert.strictEqual(doc.getElementById('show-mixcloud').hidden, true);
+});
+
+test('playlists that are empty, broken, or of other stations are left out', async () => {
+  const { doc } = page(withShows([ep(1)], { good: [key(1)], empty: [], broken: 'broken', favorites: ['/someone_else/mix/'] }));
+  await settle();
+  assert.deepStrictEqual([...doc.querySelectorAll('#shows a')].map((l) => l.textContent), ['All', 'GOOD']);
+});
+
+test('without any shows, the episode list works as before', async () => {
+  const { doc } = page((url) => url.includes('/playlists/') ? { ok: false, status: 503 } : ok({ data: [ep(1), ep(2)] }));
+  await settle();
+  assert.strictEqual(doc.getElementById('shows').hidden, true);
+  assert.strictEqual(visibleTitles(doc).length, 2);
+});
+
 test('if Mixcloud fails, say so and link to it', async () => {
   const { doc } = page(() => ({ ok: false, status: 503, json: () => Promise.resolve({}) }));
   await settle();
@@ -280,42 +340,53 @@ test('the kayaker is not there at first, comes once, leaves, and waits longer ne
 
 const lineWaits = (w) => w.waits.filter((wait) => wait.run.name === 'sendLine');
 
-test('most visits never get a line', async () => {
-  const { w } = page(() => ok({ data: [] }), { random: 0.05 });
-  await settle();
-  assert.strictEqual(lineWaits(w).length, 0);
+test('each line has its own odds', async () => {
+  const planned = (random) => lineWaits(page(() => ok({ data: [] }), { random }).w).map((wait) => wait.given[0].text);
+  const { LINES } = page(() => ok({ data: [] })).w.RRR;
+  const [beautiful, music] = LINES.map((line) => line.text);
+  assert.strictEqual(music, 'we like to play music for you');
+  assert.deepStrictEqual(planned(0.5), [], 'most visits get none');
+  assert.deepStrictEqual(planned(0.2), [music], '1 in 4');
+  assert.deepStrictEqual(planned(0.01), [beautiful, music], '1 in 25');
 });
 
-test('on a lucky visit a line drifts by once, and not while the kayaker is here', async () => {
+test('a line drifts by once, and not while the kayaker or another line is here', async () => {
   const { w, doc } = page(() => ok({ data: [] }), { random: 0.01 });
   await settle();
   Object.defineProperty(doc, 'hidden', { value: false });
-  const line = () => doc.querySelector('.drifting-line');
-  assert.strictEqual(line(), null);
-  assert.ok(lineWaits(w)[0].minutes >= 3 && lineWaits(w)[0].minutes <= 30);
+  const shown = () => [...doc.querySelectorAll('.drifting-line')];
+  const send = async (wait) => { wait.run(...wait.given); await settle(); };
+  const [first, second] = lineWaits(w);
+  assert.ok(first.minutes >= 3 && first.minutes <= 30);
+  assert.ok(second.minutes >= 1 && second.minutes <= 10);
 
   const kayaker = doc.createElement('img');
   kayaker.className = 'kayak';
   doc.body.append(kayaker);
-  lineWaits(w)[0].run();
-  await settle();
-  assert.strictEqual(line(), null, 'waits its turn');
+  await send(first);
+  assert.strictEqual(shown().length, 0, 'waits its turn');
   kayaker.remove();
 
-  lineWaits(w)[1].run();
-  await settle();
-  assert.ok(w.RRR.LINES.includes(line().textContent), 'the letters still spell the line');
-  assert.strictEqual(line().getAttribute('aria-label'), line().textContent);
-  line().dispatchEvent(new w.Event('animationend'));
-  assert.strictEqual(line(), null);
-  assert.strictEqual(lineWaits(w).length, 2, 'it does not come back');
+  await send(lineWaits(w)[2]);
+  assert.strictEqual(shown()[0].textContent, first.given[0].text, 'the letters still spell the line');
+  assert.strictEqual(shown()[0].getAttribute('aria-label'), first.given[0].text);
+  await send(second);
+  assert.strictEqual(shown().length, 1, 'one line at a time');
+
+  shown()[0].dispatchEvent(new w.Event('animationend'));
+  assert.strictEqual(shown().length, 0);
+  await send(lineWaits(w)[3]);
+  assert.strictEqual(shown()[0].textContent, second.given[0].text);
+  shown()[0].dispatchEvent(new w.Event('animationend'));
+  assert.strictEqual(lineWaits(w).length, 4, 'neither comes back');
 });
 
 test('with motion turned off, a line fades in place', async () => {
   const { w, doc } = page(() => ok({ data: [] }), { still: true, random: 0.01 });
   await settle();
   Object.defineProperty(doc, 'hidden', { value: false });
-  lineWaits(w)[0].run();
+  const [wait] = lineWaits(w);
+  wait.run(...wait.given);
   await settle();
   assert.ok(doc.querySelector('.drifting-line').classList.contains('in-place'));
 });
@@ -326,6 +397,25 @@ test('every local file the page and stylesheet reference exists', () => {
     .map((m) => m[1]);
   assert.ok(refs.length >= 10);
   for (const r of refs) assert.ok(fs.existsSync(path.join(ROOT, r)), r);
+});
+
+test('each visit gets one of the logos, and still ones for people who avoid motion', () => {
+  const none = () => ok({ data: [] });
+  const { LOGOS } = page(none).w.RRR;
+  assert.strictEqual(LOGOS.reduce((sum, logo) => sum + logo.odds, 0), 100);
+  assert.strictEqual(LOGOS[0].odds, 80, 'the original comes 4 times out of 5');
+  let before = 0;
+  for (const logo of LOGOS) {
+    for (const file of [logo.file, logo.still].filter(Boolean)) assert.ok(fs.existsSync(path.join(ROOT, file)), file);
+
+    const byChance = page(none, { random: (before + logo.odds / 2) / 100 }).doc.getElementById('logo');
+    assert.strictEqual(byChance.getAttribute('src'), logo.file);
+    assert.strictEqual(byChance.hidden, false);
+    before += logo.odds;
+
+    const still = page(none, { search: `?logo=${logo.name}`, still: true }).doc.getElementById('logo');
+    assert.strictEqual(still.getAttribute('src'), logo.still || logo.file);
+  }
 });
 
 test('the logo is the one main heading, and says the name', () => {
