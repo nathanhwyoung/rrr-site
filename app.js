@@ -3,7 +3,8 @@
    What happens on each visit:
      1. Pick one background tile at random (the list is in tiles.js).
      2. Ask Mixcloud for every episode, and draw a card for each one.
-     3. When a visitor picks an episode, load Mixcloud's own player.
+     3. When a visitor picks an episode, load Mixcloud's own player, and show
+        the episode's description on its card if it has one.
      4. Once in a while, a kayaker paddles by.
 
    No episodes are stored on this site. A new upload to Mixcloud shows up here
@@ -23,6 +24,10 @@ const MIXCLOUD_PROFILE = 'https://www.mixcloud.com/RiversRuleRadio/';
 // at most 100 episodes at a time.
 const EPISODES_URL = 'https://api.mixcloud.com/RiversRuleRadio/cloudcasts/?limit=100';
 
+// Where to ask about a single episode. Mixcloud's name for the episode is added
+// to the end.
+const EPISODE_URL = 'https://api.mixcloud.com';
+
 // Mixcloud's player. The options ask for the small, light version with no
 // artwork. The episode to play is added to the end.
 const PLAYER_URL = 'https://player-widget.mixcloud.com/widget/iframe/'
@@ -36,8 +41,9 @@ const MAX_TAGS_PER_CARD = 4;
 
 // How long the kayaker stays away, in minutes. Each wait is a random length
 // between the two numbers. The first is for his first visit after the page loads.
-const FIRST_KAYAKER_WAIT = [0.5, 3];
-const KAYAKER_WAIT = [5, 12];
+// He is meant to be a rare sight, so most short visits won't see him.
+const FIRST_KAYAKER_WAIT = [5, 20];
+const KAYAKER_WAIT = [30, 60];
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
                 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -110,6 +116,18 @@ async function fetchEpisodes() {
 }
 
 
+/* Get one episode's description, or '' if it has none.
+
+   The list above leaves descriptions out, so each one takes its own request. */
+async function fetchDescription(episodeKey) {
+  const response = await fetch(EPISODE_URL + episodeKey);
+  if (!response.ok) throw new Error(`Mixcloud answered ${response.status}`);
+
+  const episode = await response.json();
+  return (episode.description || '').trim();
+}
+
+
 /* ---- Episodes: draw them ------------------------------------------------- */
 
 /* Build the card for one episode. It has three parts, side by side:
@@ -174,6 +192,23 @@ function makeCardSide(episode) {
   return side;
 }
 
+/* Put an episode's description on its card, under the date. It stays there for
+   the rest of the visit, so Mixcloud is only asked once per episode. */
+async function showDescription(card) {
+  if (card.dataset.description) return;   // already there, or on its way
+  card.dataset.description = 'asked';
+
+  try {
+    const description = await fetchDescription(card.dataset.feed);
+    if (!description) return;
+    card.querySelector('.show-date').after(makeElement('p', 'show-description', description));
+  } catch (error) {
+    // The episode still plays without it. Picking the card again tries again.
+    console.error(error);
+    delete card.dataset.description;
+  }
+}
+
 /* Fill the page with every episode, or explain what went wrong. */
 async function showEpisodes() {
   const archive = document.getElementById('archive');
@@ -217,6 +252,7 @@ function setUpPlayer() {
     playerFrame.src = PLAYER_URL + encodeURIComponent(card.dataset.feed);
     player.hidden = false;
     idleMessage.hidden = true;
+    showDescription(card);
   }
 
   function stop() {
@@ -228,10 +264,20 @@ function setUpPlayer() {
 
   stopButton.addEventListener('click', stop);
 
-  // Clicking anywhere on a card plays it, except on its Mixcloud link. One
+  // Mark the player while it is stuck to the top of the window. site.css fills in
+  // its border then, so the episodes passing under it don't show through.
+  const deck = document.getElementById('deck');
+  function markIfStuck() {
+    deck.classList.toggle('stuck', deck.getBoundingClientRect().top <= 0);
+  }
+  window.addEventListener('scroll', markIfStuck, { passive: true });
+  markIfStuck();
+
+  // Clicking anywhere on a card plays it, except on its Mixcloud link or its
+  // description (so selecting the text to copy it doesn't restart the show). One
   // listener on the whole list covers every card, including ones added later.
   archive.addEventListener('click', (event) => {
-    if (event.target.closest('a')) return;
+    if (event.target.closest('a, .show-description')) return;
 
     const card = event.target.closest('.show');
     if (card) play(card);
@@ -289,20 +335,13 @@ function setUpBackground() {
 
 /* ---- The kayaker ----------------------------------------------------------
 
-   A small surprise. Now and then he turns up in one of four places, chosen at
+   A small surprise. Now and then he turns up in one of three places, chosen at
    random, and leaves again. How he looks and moves is in site.css.
 
    To see him without the wait, add #kayak to the end of the site's address and
    reload. */
 
 const KAYAKER_PLACES = [
-  {
-    // Paddles down the river in the photo, in front of the station's name.
-    className: 'kayak-banner',
-    moves: true,
-    hasRoom: () => isOnScreen('.banner'),
-    add: (kayaker) => document.querySelector('.banner').append(kayaker),
-  },
   {
     // Crosses the whole window, in front of everything.
     className: 'kayak-window',

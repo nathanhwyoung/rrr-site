@@ -131,6 +131,17 @@ test('clicking a card loads the widget; Stop clears it', async () => {
   assert.strictEqual(doc.querySelectorAll('.show.playing').length, 0);
 });
 
+test('the player is marked as stuck only while it is at the top of the window', async () => {
+  const { w, doc } = page(() => ok({ data: [] }));
+  await settle();
+  const deck = doc.getElementById('deck');
+  for (const [top, stuck] of [[200, false], [0, true], [200, false]]) {
+    deck.getBoundingClientRect = () => ({ top });
+    w.dispatchEvent(new w.Event('scroll'));
+    assert.strictEqual(deck.classList.contains('stuck'), stuck);
+  }
+});
+
 test('the Mixcloud link does not also load the player', async () => {
   const { w, doc } = page(() => ok({ data: [ep(1)] }));
   await settle();
@@ -138,6 +149,56 @@ test('the Mixcloud link does not also load the player', async () => {
   link.addEventListener('click', (e) => e.preventDefault());  // jsdom cannot navigate
   link.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.strictEqual(doc.getElementById('deck-frame').src, 'about:blank');
+});
+
+// Answers the list with these episodes, and any single episode with answer(url).
+const withDetails = (episodes, answer) => (url) =>
+  url.includes('/cloudcasts/') ? ok({ data: episodes }) : answer(url);
+
+test('picking a card shows its description, asked for once', async () => {
+  const { w, doc, calls } = page(withDetails([ep(1), ep(2)], () => ok({ description: ' Line one\n\n<b>two</b> ' })));
+  await settle();
+  assert.strictEqual(calls.length, 1, 'no descriptions are fetched up front');
+  const [a, b] = doc.querySelectorAll('.show');
+  a.querySelector('.show-play').click();
+  a.querySelector('.show-play').click();
+  await settle();
+  a.querySelector('.show-play').click();
+  await settle();
+  assert.deepStrictEqual(calls.slice(1), ['https://api.mixcloud.com/RiversRuleRadio/ep-1/']);
+  assert.strictEqual(a.querySelectorAll('.show-description').length, 1);
+  const text = a.querySelector('.show-description');
+  assert.strictEqual(text.textContent, 'Line one\n\n<b>two</b>');
+  assert.strictEqual(text.querySelector('b'), null, 'text, never markup');
+  assert.strictEqual(b.querySelector('.show-description'), null);
+
+  // clicking the text itself must not start the show over
+  doc.getElementById('deck-stop').click();
+  text.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.strictEqual(doc.getElementById('deck-frame').src, 'about:blank');
+});
+
+test('no description means nothing extra on the card', async () => {
+  const { doc } = page(withDetails([ep(1)], () => ok({ description: '' })));
+  await settle();
+  doc.querySelector('.show-play').click();
+  await settle();
+  assert.strictEqual(doc.querySelector('.show-description'), null);
+});
+
+test('if a description fails to load, the show still plays and the next pick retries', async () => {
+  let up = false;
+  const { w, doc } = page(withDetails([ep(1)], () => up ? ok({ description: 'Hello' }) : { ok: false, status: 503 }));
+  w.console.error = () => {};
+  await settle();
+  doc.querySelector('.show-play').click();
+  await settle();
+  assert.strictEqual(doc.getElementById('deck-player').hidden, false);
+  assert.strictEqual(doc.querySelector('.show-description'), null);
+  up = true;
+  doc.querySelector('.show-play').click();
+  await settle();
+  assert.strictEqual(doc.querySelector('.show-description').textContent, 'Hello');
 });
 
 test('if Mixcloud fails, say so and link to it', async () => {
@@ -204,7 +265,7 @@ test('the kayaker is not there at first, comes once, leaves, and waits longer ne
   const here = () => doc.querySelectorAll('.kayak').length;
   assert.strictEqual(here(), 0);
   assert.strictEqual(w.waits.length, 1);
-  assert.ok(w.waits[0].minutes >= 0.5 && w.waits[0].minutes <= 3);
+  assert.ok(w.waits[0].minutes >= 5 && w.waits[0].minutes <= 20);
   Object.defineProperty(doc, 'hidden', { value: false });
   w.waits[0].run();
   assert.strictEqual(here(), 1);
@@ -212,7 +273,7 @@ test('the kayaker is not there at first, comes once, leaves, and waits longer ne
   doc.querySelector('.kayak').dispatchEvent(new w.Event('animationend'));
   assert.strictEqual(here(), 0);
   assert.strictEqual(w.waits.length, 2);
-  assert.ok(w.waits[1].minutes >= 5 && w.waits[1].minutes <= 12);
+  assert.ok(w.waits[1].minutes >= 30 && w.waits[1].minutes <= 60);
 });
 
 test('every local file the page and stylesheet reference exists', () => {
@@ -223,14 +284,8 @@ test('every local file the page and stylesheet reference exists', () => {
   for (const r of refs) assert.ok(fs.existsSync(path.join(ROOT, r)), r);
 });
 
-test('the wordmark is one real heading plus two hidden decorative copies', () => {
-  const dom = new JSDOM(HTML);
-  const d = dom.window.document;
-  const marks = d.querySelectorAll('.banner .wordmark');
-  assert.strictEqual(marks.length, 3);
-  assert.strictEqual(d.querySelectorAll('h1').length, 1);
-  assert.strictEqual(d.querySelector('h1').textContent, 'Rivers Rule Radio');
-  for (const m of marks) assert.strictEqual(m.textContent, 'Rivers Rule Radio', 'copies must match or they misalign');
-  for (const m of d.querySelectorAll('.wm-shadow, .wm-outline')) assert.strictEqual(m.getAttribute('aria-hidden'), 'true');
-  assert.ok(d.getElementById('melt'), 'the outline filter exists');
+test('the logo is the one main heading, and says the name', () => {
+  const headings = new JSDOM(HTML).window.document.querySelectorAll('h1');
+  assert.strictEqual(headings.length, 1);
+  assert.strictEqual(headings[0].querySelector('img').alt, 'Rivers Rule Radio');
 });

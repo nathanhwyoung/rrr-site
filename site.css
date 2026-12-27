@@ -28,13 +28,6 @@
    server. "swap" shows the text in a standard font until ours has loaded. */
 
 @font-face {
-  font-family: "Syne";
-  src: url("fonts/syne-700.woff2") format("woff2");
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
   font-family: "Courier Prime";
   src: url("fonts/courier-prime-400.woff2") format("woff2");
   font-weight: 400;
@@ -89,7 +82,6 @@
   --rec: #d92b1c;       /* red, like a recording light. The red border has its
                            own copy of this color, in img/frame-playing.svg */
 
-  --f-display: "Syne", "Arial Black", sans-serif;          /* the station's name */
   --f-head: "Silkscreen", "Courier New", monospace;        /* "Now playing", "Episodes" */
   --f-title: "IBM Plex Mono", ui-monospace, monospace;     /* episode titles */
   --f-meta: "Doto", ui-monospace, monospace;               /* lengths, plays, Mixcloud links */
@@ -173,6 +165,22 @@ body {
   border-image: url("img/frame-small.svg") 8 repeat;
 }
 
+/* In Grey, a box's white stops at the inside edge of its border, so the
+   background shows between the dashes. The other two looks have a much stronger
+   background, so there the white goes all the way out, to keep the dashes clear. */
+.look-grey .frame,
+.look-grey .frame-sm {
+  background-clip: padding-box;
+}
+
+/* Two exceptions, filled in to the outside edge. The player, once it is stuck to
+   the top, or the episodes sliding under it would show through its border. And
+   the card being pointed at, or its dashes, which turn white, would disappear. */
+.look-grey .deck.stuck,
+.look-grey .show:hover {
+  background-clip: border-box;
+}
+
 /* A line of dashes above and below, for the footer. */
 .rule {
   padding-block: 12px;
@@ -209,116 +217,23 @@ body {
 
 /* ==== 6. Top of the page ================================================== */
 
-.masthead {
-  padding: 40px 0 8px;
-  text-align: center;
-}
+/* Just the logo, sitting right on the background. */
+.masthead { padding: 24px 0 20px; }
 
-.banner {
-  position: relative;
-  overflow: hidden;   /* so the kayaker comes and goes at the photo's edges */
-  margin-top: 12px;
-}
-
-/* ---- The river photo, and the two layers over it ---- */
-
-.banner-img {
-  width: 100%;
-  height: 128px;
-  object-fit: cover;
-  filter: grayscale(1);
-}
-
-/* Darkens the photo so the white letters stand out. */
-.scrim {
-  position: absolute;
-  inset: 0;
-  background: rgb(0 0 0 / .4);
-}
-
-/* Tints the photo blue. The "color" blend mode keeps the photo's own light and
-   dark, so the letters stay just as easy to read. */
-.tint {
-  position: absolute;
-  inset: 0;
-  background: #3d7fe0;
-  mix-blend-mode: color;
-  opacity: .2;
-}
-
-/* ---- The logos ---- */
-
-/* Narrow screens: one logo, above the photo. */
-.logo-top {
-  width: 112px;
+.logo {
+  width: 260px;
+  height: auto;
   margin: 0 auto;
 }
 
-/* Wide screens: two logos, on either side of the name (see the end of this
-   section). */
-.logo-flank { display: none; }
-
-/* ---- The station's name ----
-
-   Three copies of the name, one on top of another: a black shadow, a wobbling
-   green outline, and still white letters in front, so it is always readable. */
-
-.wordmark {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 12px;
-  color: #fff;
-  font-family: var(--f-display);
-  font-weight: 700;
-  font-size: clamp(1.5rem, 6.5vw, 3.6rem);   /* grows with the window, within limits */
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-}
-
-.wm-shadow {
-  color: var(--ink);
-  transform: translate(3px, 3px);
-}
-
-/* The green is the exact opposite of the logo's pink. The white letters cover
-   the inner half of this 2px line, so it shows as 1px. The wobble is the
-   "melt" filter in index.html. */
-.wm-outline {
-  color: transparent;
-  -webkit-text-stroke: 2px #4cf06d;
-  filter: url(#melt);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wm-outline { filter: none; }
-}
-
-/* ---- Larger screens ---- */
-
 @media (min-width: 640px) {
-  .logo-top { width: 128px; }
-  .banner-img { height: 176px; }
+  .logo { width: 340px; }
 }
 
-@media (min-width: 1024px) {
-  .banner { margin-top: 0; }
-  .logo-top { display: none; }
-
-  .logo-flank {
-    display: block;
-    position: absolute;
-    top: 50%;
-    width: 112px;
-    transform: translateY(-50%);
-  }
-  .logo-left { left: 16px; }
-  .logo-right { right: 16px; }
-
-  .wordmark { padding: 0 176px; }   /* keeps the name clear of the logos */
+/* In Grey, the logo and the background are both pale, so a soft shadow lifts the
+   letters off it. The numbers are: sideways, down, blur, and how dark (0 to 1). */
+.look-grey .logo {
+  filter: drop-shadow(0 5px 7px rgb(0 0 0 / .55));
 }
 
 
@@ -471,23 +386,13 @@ body {
 /* ---- What the switch changes ----
 
    app.js puts the class look-grey, look-bw or look-color on the page. Grey is
-   what the rest of this file describes, so only the other two need rules. */
-
-/* The background is at full strength in both, so the banner needs white behind
-   it or its border gets lost. */
-.look-bw .banner,
-.look-color .banner {
-  background: #fff;
-}
+   what most of this file describes. */
 
 /* Color: everything that was turned grey gets its own colors back. */
 .look-color .ground,
-.look-color .banner-img,
 .look-color .deck-frame {
   filter: none;
 }
-
-.look-color .tint { display: none; }
 
 
 /* ==== 9. Episodes ========================================================= */
@@ -528,10 +433,10 @@ body {
   line-height: 20px;
 }
 
-/* The list of cards. */
+/* The list of cards. The background shows through the gaps between them. */
 .archive {
   display: grid;
-  gap: 8px;
+  gap: 16px;
 }
 
 /* "Tuning in...", or the message when Mixcloud can't be reached. */
@@ -594,6 +499,17 @@ body {
   letter-spacing: 0.025em;
 }
 
+/* What the host wrote about the episode. app.js adds it when the card is picked. */
+.show-description {
+  max-width: 65ch;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: pre-line;     /* keeps the host's line breaks */
+  overflow-wrap: anywhere;   /* breaks very long words and web addresses */
+  cursor: auto;
+}
+
 .show-tags {
   display: flex;
   flex-wrap: wrap;
@@ -648,7 +564,7 @@ body {
 
 /* app.js adds "playing" to the card that is on. */
 .show.playing {
-  background: var(--wash);
+  background-color: var(--wash);   /* not "background", which would undo the see-through border */
   border-image: url("img/frame-playing.svg") 12 repeat;
 }
 
@@ -722,7 +638,7 @@ body {
 
 /* ==== 11. The kayaker ======================================================
 
-   app.js adds him now and then, in one of four places, and takes him away when
+   app.js adds him now and then, in one of three places, and takes him away when
    his animation ends. So the animation times here are how long he stays. */
 
 .kayak {
@@ -733,12 +649,7 @@ body {
   pointer-events: none;   /* clicks go through him to whatever is behind */
 }
 
-/* Two places where he paddles past. He faces left, so he goes right to left. */
-.kayak-banner {
-  bottom: 6px;
-  animation: paddle-past 45s linear;
-}
-
+/* Here he paddles past. He faces left, so he goes right to left. */
 .kayak-window {
   position: fixed;
   z-index: 30;   /* in front of everything, even the player */

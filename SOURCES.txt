@@ -6,8 +6,8 @@ this is the short version.
 
 fonts/   (all SIL Open Font License 1.1, latin subsets, via Google Fonts)
   syne-700.woff2           Syne 700. The station's own heading face, taken from
-                           the tokens on their Squarespace site. Wordmark only
-                           since 2026-12-18.
+                           the tokens on their Squarespace site. Was the
+                           wordmark; not used on the page since 2026-12-27.
   silkscreen-400.woff2     Silkscreen 400 (no italic exists; the browser slants
                            it). Headings: NOW PLAYING, Episodes. Picked
                            2026-12-18 in the font auditioner, replacing Syne
@@ -42,10 +42,16 @@ gifs/
 
 img/
   frame*.svg, dash.svg     The typed-character borders, made for this site.
+  rrr-logo-balloon.webp    The station's logo at the top of the page, shrunk from
+                           RRR/logos/RRR_CIRCLE3D_color.png.
   rrr-logo.jpg, rrr-banner.jpg
+                           From the old header. Not used on the page now, only
+                           by _tools/.
                            The station's own images, from riversruleradio.net's
                            Squarespace CDN.
   -> rrr2/img/SOURCES.txt
+  favicon.png, phone-icon.png
+                           R cubed, for Rivers Rule Radio. Drawn for this site.
 
 Not hosted here: episode cover art. It loads from Mixcloud's thumbnailer at
 the URLs the API returns, so new episodes need nothing added to this folder.
