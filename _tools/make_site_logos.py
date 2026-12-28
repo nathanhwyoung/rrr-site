@@ -1,8 +1,9 @@
-"""Make the lo-fi logos the site uses, in img/logos/, from logo_options/.
+"""Make the lo-fi logos the site uses, in img/logos/, from the logo
+experiments in logo_exp/, which is next to the site's folder.
 
 Each is saved at its own pixel size, and site.css enlarges it. The two whose
 movement redraws the pixels (glitch and shine) become animated WebPs, with the
-same movement as logo_options/options.js. Their "_still" copies are for visitors
+same movement as on the page where the logos were picked. Their "_still" copies are for visitors
 who avoid motion.
 
     python3 _tools/make_site_logos.py
@@ -18,7 +19,7 @@ OUT = SITE / 'img' / 'logos'
 
 
 def logo(name, size):
-    picture = Image.open(SITE / 'logo_options' / f'{name}.png').convert('RGBA')
+    picture = Image.open(SITE.parent / 'logo_exp' / f'{name}.png').convert('RGBA')
     return np.array(picture.resize((size, size), Image.NEAREST))
 
 
