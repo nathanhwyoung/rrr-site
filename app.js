@@ -15,7 +15,7 @@
    Mixcloud shows up here the next time someone loads the page.
 
    This file is in the same order: settings, small helpers, episodes, shows, player,
-   background, logo, kayaker, drifting lines, and at the bottom, the part that starts it all. */
+   Full mode, background, logo, kayaker, drifting lines, and at the bottom, the part that starts it all. */
 
 'use strict';
 
@@ -372,6 +372,7 @@ function setUpPlayer() {
   const playerFrame = document.getElementById('deck-frame');   // Mixcloud's player itself
   const idleMessage = document.getElementById('deck-idle');    // "Dead air"
   const stopButton = document.getElementById('deck-stop');
+  const fullButton = document.getElementById('full-open');
 
   /* Give one card the red "playing" frame, and take it off the others. */
   function markAsPlaying(playingCard) {
@@ -385,6 +386,8 @@ function setUpPlayer() {
     playerFrame.src = PLAYER_URL + encodeURIComponent(card.dataset.feed);
     player.hidden = false;
     idleMessage.hidden = true;
+    stopButton.hidden = false;
+    fullButton.hidden = false;
     showDescription(card);
   }
 
@@ -393,6 +396,8 @@ function setUpPlayer() {
     playerFrame.src = 'about:blank';   // unloading the player is what stops the sound
     player.hidden = true;
     idleMessage.hidden = false;
+    stopButton.hidden = true;
+    fullButton.hidden = true;
   }
 
   stopButton.addEventListener('click', stop);
@@ -414,6 +419,74 @@ function setUpPlayer() {
 
     const card = event.target.closest('.show');
     if (card) play(card);
+  });
+}
+
+
+/* ---- Full mode ------------------------------------------------------------
+
+   Hides everything but the background, the logo, what is playing, and the
+   Grey / B/W / Color switch. site.css
+   does the hiding, whenever <body> has the class "full".
+
+   Mixcloud's player is made invisible but stays where it is on the page.
+   Moving it or taking it away would make it reload, and the music would stop. */
+
+function setUpFullMode() {
+  const fullMode = document.getElementById('full');
+  const openButton = document.getElementById('full-open');
+  const exitButton = document.getElementById('full-exit');
+  const screenButton = document.getElementById('full-screen');
+  const lookSwitch = document.getElementById('look');   // Grey / B/W / Color
+  let scrolledTo = 0;   // where the visitor was in the list, to put them back there
+
+  function open() {
+    const card = document.querySelector('#archive .show.playing');
+    if (!card) return;
+
+    document.getElementById('full-title').textContent = card.querySelector('.show-play').textContent;
+    document.getElementById('full-date').textContent = card.querySelector('.show-date').textContent;
+
+    scrolledTo = window.scrollY;
+    document.body.classList.add('full');
+    fullMode.append(lookSwitch);   // the same switch, borrowed until Exit
+    fullMode.hidden = false;
+    window.scrollTo(0, 0);
+    exitButton.focus();
+  }
+
+  function exit() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    document.body.classList.remove('full');
+    fullMode.hidden = true;
+    document.querySelector('.archive-top').append(lookSwitch);
+    window.scrollTo(0, scrolledTo);
+    openButton.focus({ preventScroll: true });
+  }
+
+  async function switchScreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch (error) {
+      console.error(error);   // the browser said no; Full mode works without it
+    }
+  }
+
+  openButton.addEventListener('click', open);
+  exitButton.addEventListener('click', exit);
+  screenButton.addEventListener('click', switchScreen);
+  screenButton.hidden = !document.fullscreenEnabled;
+
+  // The browser can also leave full screen by itself, so the button's words
+  // follow what really happened.
+  document.addEventListener('fullscreenchange', () => {
+    screenButton.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen';
+  });
+
+  // Esc leaves full screen first (the browser does that), then Full mode.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !fullMode.hidden && !document.fullscreenElement) exit();
   });
 }
 
@@ -554,9 +627,11 @@ const KAYAKER_PLACES = [
   {
     // Floats on the top edge of the player. Once the page is scrolled, the
     // player is at the very top of the window and there is no room above it.
+    // In Full mode the player is invisible, and he would be too.
     className: 'kayak-player',
     moves: false,
-    hasRoom: () => document.getElementById('deck').getBoundingClientRect().top > 70,
+    hasRoom: () => !document.body.classList.contains('full')
+      && document.getElementById('deck').getBoundingClientRect().top > 70,
     add: (kayaker) => document.getElementById('deck').append(kayaker),
   },
   {
@@ -681,6 +756,7 @@ function makeWavyLine(text) {
 setUpBackground();
 setUpLogo();
 setUpPlayer();
+setUpFullMode();
 showEpisodes();
 scheduleKayaker(FIRST_KAYAKER_WAIT);
 maybeScheduleLines();

@@ -62,7 +62,10 @@
   <section id="deck" class="deck frame" aria-label="Player">
     <div class="deck-head">
       <span class="deck-label">Now playing</span>
-      <button id="deck-stop" type="button" class="btn frame-sm">Stop</button>
+      <!-- Both are only there while something is playing. Full opens Full mode, below,
+           and is for computers and tablets: site.css hides it on phones. -->
+      <button id="full-open" type="button" class="btn frame-sm" hidden>Full</button>
+      <button id="deck-stop" type="button" class="btn frame-sm" hidden>Stop</button>
     </div>
     <!-- Shown while nothing is playing. -->
     <p id="deck-idle" class="deck-idle">Dead air &middot; pick a show below</p>
@@ -73,6 +76,21 @@
       <iframe id="deck-frame" class="deck-frame frame-sm" title="Mixcloud player"
               allow="autoplay" src="about:blank"></iframe>
       <img src="gifs/tower.gif" alt="" class="tower frame-sm">
+    </div>
+  </section>
+
+  <!-- ==== Full mode: just the background, the logo, and what is playing ==== -->
+
+  <section id="full" class="full-mode" aria-label="Full mode" hidden>
+    <!-- app.js copies these from the card of the episode that is playing. -->
+    <div class="full-info frame">
+      <p id="full-title" class="full-title"></p>
+      <p id="full-date" class="show-date"></p>
+    </div>
+    <div class="full-buttons">
+      <!-- Hidden in browsers that can't do it. -->
+      <button id="full-screen" type="button" class="btn frame-sm" hidden>Full screen</button>
+      <button id="full-exit" type="button" class="btn frame-sm">Exit</button>
     </div>
   </section>
 

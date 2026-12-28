@@ -423,3 +423,46 @@ test('the logo is the one main heading, and says the name', () => {
   assert.strictEqual(headings.length, 1);
   assert.strictEqual(headings[0].querySelector('img').alt, 'Rivers Rule Radio');
 });
+
+test('Full mode shows what is playing, and never reloads the player', async () => {
+  const { w, doc } = page(() => ok({ data: [ep(1), ep(2)] }));
+  w.scrollTo = () => {};
+  await settle();
+  const get = (id) => doc.getElementById(id);
+  const isFull = () => doc.body.classList.contains('full') && !get('full').hidden;
+  assert.strictEqual(get('full-open').hidden, true, 'nothing playing, no button');
+  assert.strictEqual(get('deck-stop').hidden, true, 'and nothing to stop');
+
+  doc.querySelectorAll('.show-play')[1].click();
+  assert.strictEqual(get('full-open').hidden, false);
+  assert.strictEqual(get('deck-stop').hidden, false);
+  const frame = get('deck-frame');
+  const { src, parentNode } = frame;
+
+  get('full-open').click();
+  assert.ok(isFull());
+  assert.strictEqual(get('full-title').textContent, 'Episode 2');
+  assert.strictEqual(get('full-date').textContent, '30 JUL 26');
+  assert.strictEqual(doc.activeElement, get('full-exit'));
+  assert.ok(get('full').contains(get('look')), 'the color switch comes along');
+  doc.querySelector('#look [value="color"]').click();
+  assert.strictEqual(doc.documentElement.className, 'look-color');
+  assert.strictEqual(get('full-screen').hidden, true, 'hidden where full screen is impossible');
+
+  get('full-exit').click();
+  assert.ok(!isFull());
+  assert.strictEqual(get('look').parentNode.className, 'archive-top', 'and goes back');
+  assert.strictEqual(doc.querySelector('#look input:checked').value, 'color', 'keeping the choice');
+
+  get('full-open').click();
+  doc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.ok(!isFull(), 'Esc leaves too');
+
+  assert.strictEqual(get('deck-frame'), frame);
+  assert.strictEqual(frame.src, src);
+  assert.strictEqual(frame.parentNode, parentNode);
+
+  get('deck-stop').click();
+  assert.strictEqual(get('full-open').hidden, true);
+  assert.strictEqual(get('deck-stop').hidden, true);
+});

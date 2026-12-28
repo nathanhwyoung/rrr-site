@@ -18,6 +18,7 @@
     10. Footer
     11. The kayaker
     12. The drifting lines
+    13. Full mode
 
    Rules inside "@media (min-width: ...)" only apply to screens at least that
    wide; "max-width" means at most that wide. */
@@ -870,4 +871,106 @@ body {
 @keyframes fade-by {
   0%, 100% { opacity: 0; }
   20%, 80% { opacity: .5; }
+}
+
+
+/* ==== 13. Full mode ========================================================
+
+   Only the background, the logo, what is playing, and a few buttons. app.js adds the class
+   "full" to <body> to turn it on. */
+
+/* It is for computers and tablets, so the Full button is hidden unless there is a
+   mouse or trackpad, or a screen too big to be a phone. A phone held sideways is
+   wide enough, but not tall enough. */
+#full-open { display: none; }
+
+@media (hover: hover) and (pointer: fine), (min-width: 600px) and (min-height: 500px) {
+  #full-open { display: block; }
+}
+
+.full main,
+.full .footer {
+  display: none;
+}
+
+/* The player is invisible, not gone: "display: none" could stop the music. */
+.full .deck {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  visibility: hidden;
+}
+
+/* The logo and the title, in the middle of the window. */
+.full .page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 100vh;
+  min-height: 100dvh;   /* leaves out the browser's own bars, where they cover the page */
+  padding-block: min(64px, 6vh);   /* less in a short window */
+}
+
+.full .masthead { padding: 0; }
+
+/* As big as fits, up to 460px. */
+.full .masthead h1 {
+  width: min(72vw, 52vh, 460px);
+  height: min(72vw, 52vh, 460px);
+}
+
+.full-mode { max-width: 100%; }
+
+.full-info {
+  max-width: 44rem;
+  padding: 10px 16px;
+  background-color: #fff;   /* not "background", which would undo the see-through border */
+  text-align: center;
+}
+
+.full-title {
+  font-family: var(--f-title);
+  font-weight: 700;
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: 0.155em;
+  overflow-wrap: anywhere;
+}
+
+.full-buttons {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+/* The Grey / B/W / Color switch: top left, across from the buttons. */
+.full-mode .look {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+}
+
+/* In a narrow window there isn't room beside the buttons, so it goes at the bottom. */
+@media (max-width: 559px) {
+  .full-mode .look {
+    top: auto;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+.full-buttons .btn { background-color: #fff; }
+
+.full-buttons .btn:focus-visible {
+  outline: 2px solid var(--rec);
+  outline-offset: 2px;
 }
