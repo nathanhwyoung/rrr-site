@@ -559,6 +559,18 @@ test('Play / Pause says what the player says, and works it', async () => {
   say.ended();
   assert.strictEqual(button.textContent, 'Play');
 
+  const space = (type, more) => {
+    const event = new w.KeyboardEvent(type, { key: ' ', bubbles: true, cancelable: true, ...more });
+    doc.getElementById('full-exit').dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.strictEqual(space('keydown'), false, 'outside Full mode, space is left alone');
+  assert.strictEqual(toggles, 1);
+  w.scrollTo = () => {};
+  doc.getElementById('full-open').click();
+  assert.ok(space('keydown') && space('keydown', { repeat: true }) && space('keyup'), 'never presses Exit');
+  assert.strictEqual(toggles, 2, 'once per press');
+
   doc.querySelectorAll('.show-play')[1].click();
   assert.strictEqual(button.hidden, true, 'gone until the new player is ready');
 });

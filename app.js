@@ -477,9 +477,23 @@ function setUpPlayButton() {
     }
   });
 
-  button.addEventListener('click', () => {
+  function toggle() {
     if (controls) controls.togglePlay();
-  });
+  }
+
+  button.addEventListener('click', toggle);
+
+  // In Full mode, the space bar does the same. Normally it presses whichever button
+  // is selected, such as Exit, so preventDefault stops that. Some browsers press
+  // the button when the key comes back up, so it has to be stopped there too.
+  // Enter still presses buttons.
+  function onSpaceBar(event) {
+    if (event.key !== ' ' || !document.body.classList.contains('full')) return;
+    event.preventDefault();
+    if (event.type === 'keydown' && !event.repeat) toggle();   // holding it down counts once
+  }
+  document.addEventListener('keydown', onSpaceBar);
+  document.addEventListener('keyup', onSpaceBar);
 }
 
 /* Get Mixcloud's script, the first time an episode is picked. */
