@@ -466,3 +466,99 @@ test('Full mode shows what is playing, and never reloads the player', async () =
   assert.strictEqual(get('full-open').hidden, true);
   assert.strictEqual(get('deck-stop').hidden, true);
 });
+
+test('in Full mode the arrows go through every background, and the choice stays', async () => {
+  const { w, doc } = page(() => ok({ data: [ep(1)] }));
+  w.scrollTo = () => {};
+  const asked = [];   // pictures being downloaded; a test "delivers" them by hand
+  w.Image = class { set src(file) { this.file = file; asked.push(this); } };
+  await settle();
+  const ground = () => doc.getElementById('ground').style.backgroundImage;
+  const deliver = () => { for (const picture of asked.splice(0)) if (picture.onload) picture.onload(); };
+  const press = (key, more) => {
+    const event = new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more });
+    doc.getElementById('look').querySelector('input').dispatchEvent(event);
+    return event;
+  };
+  const first = ground();
+
+  press('ArrowRight'); deliver();
+  assert.strictEqual(ground(), first, 'the keys do nothing outside Full mode');
+
+  doc.querySelector('.show-play').click();
+  doc.getElementById('full-open').click();
+  assert.strictEqual(asked.length, 1, 'the next one is fetched early');
+
+  assert.ok(press('ArrowRight').defaultPrevented, 'so the color switch does not move too');
+  assert.strictEqual(ground(), first, 'the old one stays until the new one arrives');
+  deliver();
+  const second = ground();
+  assert.notStrictEqual(second, first);
+  press('ArrowLeft', { altKey: true }); deliver();
+  assert.strictEqual(ground(), second, 'browser shortcuts are left alone');
+  press('ArrowLeft'); deliver();
+  assert.strictEqual(ground(), first, 'back is really back');
+
+  const seen = new Set();
+  for (let i = 0; i < w.RRR.TILES.length; i++) {
+    seen.add(ground());
+    doc.getElementById('tile-next').click();
+    deliver();
+  }
+  assert.strictEqual(seen.size, w.RRR.TILES.length, 'no repeats until all have been seen');
+  assert.strictEqual(ground(), first, 'then around again');
+
+  doc.getElementById('tile-back').click(); deliver();
+  const last = ground();
+  assert.notStrictEqual(last, first);
+  doc.getElementById('full-exit').click();
+  assert.strictEqual(ground(), last, 'kept after Exit');
+});
+
+test('Play / Pause says what the player says, and works it', async () => {
+  const { w, doc } = page(() => ok({ data: [ep(1), ep(2)] }));
+  const button = doc.getElementById('full-play');
+  const say = {};   // say.play() is Mixcloud reporting that it started playing
+  let toggles = 0;
+  let starts = 0;
+  const event = (name) => ({ on: (listener) => { say[name] = listener; } });
+  w.Mixcloud = { PlayerWidget: () => ({
+    ready: Promise.resolve(),
+    getIsPaused: () => Promise.resolve(true),
+    togglePlay: () => { toggles++; },
+    play: () => { starts++; },
+    events: { play: event('play'), pause: event('pause'), ended: event('ended') },
+  }) };
+  const loaded = () => doc.getElementById('deck-frame').dispatchEvent(new w.Event('load'));
+  const script = () => doc.querySelector('script[src*="widgetApi"]');
+  await settle();
+  assert.strictEqual(script(), null, 'Mixcloud\'s script waits for the first pick');
+
+  doc.querySelector('.show-play').click();
+  loaded();
+  script().onerror();
+  await settle();
+  assert.strictEqual(button.hidden, true, 'no script, no button');
+  script().remove();
+
+  loaded();   // the next try works
+  script().onload();
+  await settle();
+  assert.strictEqual(button.hidden, false);
+  assert.strictEqual(button.textContent, 'Play');
+  assert.strictEqual(starts, 1, 'a picked episode starts by itself');
+
+  button.click();
+  assert.strictEqual(toggles, 1);
+  assert.strictEqual(button.textContent, 'Play', 'not Pause until the player says so');
+  say.play();
+  assert.strictEqual(button.textContent, 'Pause');
+  say.pause();
+  assert.strictEqual(button.textContent, 'Play');
+  say.play();
+  say.ended();
+  assert.strictEqual(button.textContent, 'Play');
+
+  doc.querySelectorAll('.show-play')[1].click();
+  assert.strictEqual(button.hidden, true, 'gone until the new player is ready');
+});

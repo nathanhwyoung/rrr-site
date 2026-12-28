@@ -82,10 +82,19 @@
   <!-- ==== Full mode: just the background, the logo, and what is playing ==== -->
 
   <section id="full" class="full-mode" aria-label="Full mode" hidden>
-    <!-- app.js copies these from the card of the episode that is playing. -->
     <div class="full-info frame">
+      <!-- app.js copies these from the card of the episode that is playing. -->
       <p id="full-title" class="full-title"></p>
       <p id="full-date" class="show-date"></p>
+      <!-- Works Mixcloud's player, which is invisible in Full mode. It is only
+           there once that player is ready to listen. -->
+      <button id="full-play" type="button" class="btn frame-sm" hidden>Play</button>
+    </div>
+    <!-- Change the background. The left and right arrow keys do the same. -->
+    <div class="full-tiles frame-sm" role="group" aria-label="Background">
+      <button id="tile-back" type="button" class="btn" aria-label="Previous background">&larr;</button>
+      <span class="caps muted" aria-hidden="true">Background</span>
+      <button id="tile-next" type="button" class="btn" aria-label="Next background">&rarr;</button>
     </div>
     <div class="full-buttons">
       <!-- Hidden in browsers that can't do it. -->

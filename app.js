@@ -2,7 +2,7 @@
 
    What happens on each visit:
      1. Pick one background tile at random (the list is in tiles.js), and one
-        version of the logo.
+        version of the logo. In Full mode, visitors can change the tile.
      2. Ask Mixcloud for every episode, and draw a card for each one.
      3. Ask Mixcloud for the station's playlists. Each one is a show, and gets
         a button and a page of its own.
@@ -15,7 +15,7 @@
    Mixcloud shows up here the next time someone loads the page.
 
    This file is in the same order: settings, small helpers, episodes, shows, player,
-   Full mode, background, logo, kayaker, drifting lines, and at the bottom, the part that starts it all. */
+   play and pause, Full mode, background, logo, kayaker, drifting lines, and at the bottom, the part that starts it all. */
 
 'use strict';
 
@@ -39,6 +39,10 @@ const EPISODE_URL = 'https://api.mixcloud.com';
 // artwork. The episode to play is added to the end.
 const PLAYER_URL = 'https://player-widget.mixcloud.com/widget/iframe/'
   + '?hide_cover=1&hide_artwork=1&light=1&mini=1&feed=';
+
+// Mixcloud's script for working its player from another page. How to use it:
+// https://www.mixcloud.com/developers/widget/
+const PLAYER_CONTROLS_URL = 'https://widget.mixcloud.com/media/js/widgetApi.js';
 
 // Stop asking for more episodes after this many batches of 100. The station is
 // nowhere near this; it only prevents an endless loop if Mixcloud misbehaves.
@@ -388,6 +392,7 @@ function setUpPlayer() {
     idleMessage.hidden = true;
     stopButton.hidden = false;
     fullButton.hidden = false;
+    document.getElementById('full-play').hidden = true;   // back once the new player is ready
     showDescription(card);
   }
 
@@ -423,11 +428,84 @@ function setUpPlayer() {
 }
 
 
+/* ---- Play and pause -------------------------------------------------------
+
+   Starts an episode as soon as it is picked. Some browsers may not allow that,
+   and then the visitor presses play.
+
+   Also our own button for Mixcloud's player, for Full mode, where the player itself
+   is invisible. The button's word follows what the player says it is doing, so
+   it is right even if the episode ends or was paused somewhere else.
+
+   If Mixcloud's script can't be reached, the button stays hidden, episodes wait
+   for the visitor to press play, and everything else works as usual. */
+
+function setUpPlayButton() {
+  const button = document.getElementById('full-play');
+  const playerFrame = document.getElementById('deck-frame');
+  let controls = null;   // the way to talk to the player, once it is ready
+
+  function showState(isPlaying) {
+    button.textContent = isPlaying ? 'Pause' : 'Play';
+  }
+
+  // Every episode is a fresh copy of the player, so connect again each time.
+  playerFrame.addEventListener('load', async () => {
+    controls = null;
+    button.hidden = true;
+
+    const address = playerFrame.src;
+    if (!address.startsWith('https:')) return;   // empty: nothing is playing
+
+    try {
+      await loadPlayerControls();
+      const player = window.Mixcloud.PlayerWidget(playerFrame);
+      await player.ready;
+      const isPaused = await player.getIsPaused();
+      if (playerFrame.src !== address) return;   // another episode was picked meanwhile
+
+      player.events.play.on(() => showState(true));
+      player.events.pause.on(() => showState(false));
+      player.events.ended.on(() => showState(false));
+
+      controls = player;
+      showState(!isPaused);
+      button.hidden = false;
+      if (isPaused) player.play();
+    } catch (error) {
+      console.error(error);
+    }
+  });
+
+  button.addEventListener('click', () => {
+    if (controls) controls.togglePlay();
+  });
+}
+
+/* Get Mixcloud's script, the first time an episode is picked. */
+let playerControls = null;
+
+function loadPlayerControls() {
+  if (!playerControls) {
+    playerControls = new Promise((resolve, reject) => {
+      const script = makeElement('script');
+      script.src = PLAYER_CONTROLS_URL;
+      script.onload = resolve;
+      script.onerror = () => {
+        playerControls = null;   // so the next episode tries again
+        reject(new Error('Couldn’t load Mixcloud’s player controls'));
+      };
+      document.head.append(script);
+    });
+  }
+  return playerControls;
+}
+
+
 /* ---- Full mode ------------------------------------------------------------
 
-   Hides everything but the background, the logo, what is playing, and the
-   Grey / B/W / Color switch. site.css
-   does the hiding, whenever <body> has the class "full".
+   Hides everything but the background, the logo, what is playing, and a few
+   buttons. site.css does the hiding, whenever <body> has the class "full".
 
    Mixcloud's player is made invisible but stays where it is on the page.
    Moving it or taking it away would make it reload, and the music would stop. */
@@ -508,25 +586,85 @@ function prefersNoMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/* A copy of a list, in a random order. */
+function shuffled(list) {
+  const left = [...list];
+  const result = [];
+  while (left.length > 0) {
+    const pick = Math.floor(Math.random() * left.length);
+    result.push(...left.splice(pick, 1));
+  }
+  return result;
+}
+
 function setUpBackground() {
   const ground = document.getElementById('ground');
   const lookSwitch = document.getElementById('look');
 
-  // One tile for the whole visit. The switch changes its look, not the tile.
-  const tile = TILES[Math.floor(Math.random() * TILES.length)];
+  // Every visit has its own order. The first tile is the visit's background, and
+  // it only changes if the visitor changes it, in Full mode.
+  const tiles = shuffled(TILES);
+  let position = 0;
+  let look = 'grey';   // or 'bw' or 'color'
 
-  // Visitors who avoid motion get the same tile, holding still.
+  // Visitors who avoid motion get the same tiles, holding still.
   const still = prefersNoMotion();
 
-  /* look is 'grey', 'bw' or 'color'. */
-  function setLook(look) {
+  /* The tile some steps ahead of this one (or behind, with a minus). After the
+     last comes the first again. */
+  function tileAt(steps) {
+    return tiles[(position + steps + tiles.length) % tiles.length];
+  }
+
+  function draw() {
+    // Grey is faint, so the page is easy to read. The other two are full strength.
+    ground.style.backgroundImage = `url("${tileFile(tileAt(0), look, still)}")`;
+    ground.style.opacity = look === 'grey' ? tileAt(0).greyOpacity : 1;
+  }
+
+  /* The switch changes the tile's look, not the tile. */
+  function setLook(newLook) {
+    look = newLook;
     // The class on <html> lets site.css change the rest of the page to match.
     document.documentElement.className = `look-${look}`;
-
-    // Grey is faint, so the page is easy to read. The other two are full strength.
-    ground.style.backgroundImage = `url("${tileFile(tile, look, still)}")`;
-    ground.style.opacity = look === 'grey' ? tile.greyOpacity : 1;
+    draw();
   }
+
+  /* Download a tile, then do something with it (optional). */
+  function fetchTile(tile, whenReady) {
+    const picture = new Image();
+    if (whenReady) {
+      picture.onload = whenReady;
+      picture.onerror = whenReady;
+    }
+    picture.src = tileFile(tile, look, still);
+  }
+
+  /* Go to another tile: 1 is the next one, -1 the one before. The old tile stays
+     until the new one has arrived, so the window is never blank. */
+  function changeTile(steps) {
+    position = (position + steps + tiles.length) % tiles.length;
+    const wanted = position;
+    fetchTile(tileAt(0), () => {
+      if (position !== wanted) return;   // they have already moved on
+      draw();
+      fetchTile(tileAt(1));   // get the next one early, so it appears at once
+    });
+  }
+
+  document.getElementById('tile-back').addEventListener('click', () => changeTile(-1));
+  document.getElementById('tile-next').addEventListener('click', () => changeTile(1));
+  document.getElementById('full-open').addEventListener('click', () => fetchTile(tileAt(1)));
+
+  // The left and right arrow keys, in Full mode only. preventDefault keeps them
+  // from also moving the Grey / B/W / Color switch, which still has up and down.
+  document.addEventListener('keydown', (event) => {
+    if (!document.body.classList.contains('full')) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;   // the browser's own shortcuts
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    changeTile(event.key === 'ArrowRight' ? 1 : -1);
+  });
 
   lookSwitch.addEventListener('change', (event) => setLook(event.target.value));
 
@@ -756,6 +894,7 @@ function makeWavyLine(text) {
 setUpBackground();
 setUpLogo();
 setUpPlayer();
+setUpPlayButton();
 setUpFullMode();
 showEpisodes();
 scheduleKayaker(FIRST_KAYAKER_WAIT);
