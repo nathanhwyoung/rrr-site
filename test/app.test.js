@@ -384,14 +384,10 @@ test('the kayaker crosses in either direction', async () => {
 
 const lineWaits = (w) => w.waits.filter((wait) => wait.run.name === 'sendLine');
 
-test('each line has its own odds', async () => {
+test('the line has its own odds', async () => {
   const planned = (random) => lineWaits(page(() => ok({ data: [] }), { random }).w).map((wait) => wait.given[0].text);
-  const { LINES } = page(() => ok({ data: [] })).w.RRR;
-  const [beautiful, music] = LINES.map((line) => line.text);
-  assert.strictEqual(music, 'we like to play music for you');
   assert.deepStrictEqual(planned(0.5), [], 'most visits get none');
-  assert.deepStrictEqual(planned(0.2), [music], '1 in 4');
-  assert.deepStrictEqual(planned(0.01), [beautiful, music], '1 in 25');
+  assert.deepStrictEqual(planned(0.2), ['we like to play music for you'], '1 in 4');
 });
 
 test('a line drifts by once, and not while the kayaker or another line is here', async () => {
@@ -400,9 +396,8 @@ test('a line drifts by once, and not while the kayaker or another line is here',
   Object.defineProperty(doc, 'hidden', { value: false });
   const shown = () => [...doc.querySelectorAll('.drifting-line')];
   const send = async (wait) => { wait.run(...wait.given); await settle(); };
-  const [first, second] = lineWaits(w);
-  assert.ok(first.minutes >= 3 && first.minutes <= 30);
-  assert.ok(second.minutes >= 1 && second.minutes <= 10);
+  const [first] = lineWaits(w);
+  assert.ok(first.minutes >= 1 && first.minutes <= 10);
 
   const kayaker = doc.createElement('img');
   kayaker.className = 'kayak';
@@ -411,18 +406,20 @@ test('a line drifts by once, and not while the kayaker or another line is here',
   assert.strictEqual(shown().length, 0, 'waits its turn');
   kayaker.remove();
 
+  const other = doc.createElement('p');
+  other.className = 'drifting-line';
+  doc.body.append(other);
+  await send(lineWaits(w)[1]);
+  assert.deepStrictEqual(shown(), [other], 'one line at a time');
+  other.remove();
+
   await send(lineWaits(w)[2]);
   assert.strictEqual(shown()[0].textContent, first.given[0].text, 'the letters still spell the line');
   assert.strictEqual(shown()[0].getAttribute('aria-label'), first.given[0].text);
-  await send(second);
-  assert.strictEqual(shown().length, 1, 'one line at a time');
 
   shown()[0].dispatchEvent(new w.Event('animationend'));
   assert.strictEqual(shown().length, 0);
-  await send(lineWaits(w)[3]);
-  assert.strictEqual(shown()[0].textContent, second.given[0].text);
-  shown()[0].dispatchEvent(new w.Event('animationend'));
-  assert.strictEqual(lineWaits(w).length, 4, 'neither comes back');
+  assert.strictEqual(lineWaits(w).length, 3, 'it does not come back');
 });
 
 test('with motion turned off, a line fades in place', async () => {

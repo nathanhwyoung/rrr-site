@@ -64,7 +64,6 @@ const LINE_SPEED = 34;
 //   odds   1 visit in this many gets it
 //   wait   how many minutes in, somewhere between these two numbers
 const LINES = [
-  { text: 'what does it mean to attempt to experience something beautiful in this age of terror?', odds: 25, wait: [3, 30] },
   { text: 'we like to play music for you', odds: 4, wait: [1, 10] },
 ];
 
@@ -932,8 +931,7 @@ function sendKayaker() {
    once. The lines, and how often each one comes, are in the settings at the top.
    How they look is in site.css.
 
-   To see one for certain, add #line-1 (the first in the list) or #line-2 (the
-   second) to the end of the site's address and reload. */
+   To see the first one, add #line-1 to the address and reload. */
 
 function maybeScheduleLines() {
   LINES.forEach((line, position) => {
