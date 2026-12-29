@@ -2,9 +2,11 @@
 experiments in logo_exp/, which is next to the site's folder.
 
 Each is saved at its own pixel size, and site.css enlarges it. The two whose
-movement redraws the pixels (glitch and shine) become animated WebPs, with the
-same movement as on the page where the logos were picked. Their "_still" copies are for visitors
-who avoid motion.
+movement redraws the pixels (glitch and shine) also get a "_frames" picture: every
+frame, stacked top to bottom like a film strip, so app.js can play them and make
+them wave at once. How long each frame lasts is in LOGOS, in app.js; this prints
+the times, to check they match. The "_still" copies show first, and are all that
+visitors who avoid motion get.
 
     python3 _tools/make_site_logos.py
 """
@@ -29,9 +31,8 @@ def save(name, pixels):
 
 def save_moving(name, frames):
     """frames: [(pixels, milliseconds), ...]"""
-    pictures = [Image.fromarray(pixels) for pixels, _ in frames]
-    pictures[0].save(OUT / f'{name}.webp', save_all=True, append_images=pictures[1:],
-                     duration=[ms for _, ms in frames], loop=0, lossless=True, method=6)
+    save(f'{name}_frames', np.concatenate([pixels for pixels, _ in frames]))
+    print(name, [ms for _, ms in frames])
 
 
 def random(seed):

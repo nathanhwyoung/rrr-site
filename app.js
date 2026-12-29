@@ -70,18 +70,30 @@ const LINES = [
 
 // The versions of the logo. Each visit gets one.
 //   odds    how many visits out of 100 get this one. They should add up to 100.
-//   file    the picture
-//   still   the same picture without movement, for visitors who avoid motion.
-//           Only needed if the picture itself moves.
+//   file    the picture, not moving
+//   frames  for one with a movement of its own: a picture of every frame, stacked
+//           top to bottom like a film strip
+//   times   how long each of those frames lasts, in thousandths of a second
 //   style   how site.css treats it: "smooth" is the balloon drawing, "pixels"
 //           keeps blocky ones blocky, and "colors" makes the colors slowly change
-//   ripple  true if it should move as if seen through water
+//
+// They all move as if seen through water, on top of any movement of their own.
 const LOGOS = [
-  { name: 'original', odds: 80, file: 'img/logos/original.webp', style: 'smooth', ripple: true },
-  { name: 'cga', odds: 5, file: 'img/logos/cga.webp', style: 'pixels', ripple: true },
-  { name: 'one_bit', odds: 5, file: 'img/logos/one_bit.webp', still: 'img/logos/one_bit_still.webp', style: 'pixels' },
+  { name: 'original', odds: 80, file: 'img/logos/original.webp', style: 'smooth' },
+  { name: 'cga', odds: 5, file: 'img/logos/cga.webp', style: 'pixels' },
+  {
+    // Still for 5 seconds, then a quick glitch, six different ways.
+    name: 'one_bit', odds: 5, file: 'img/logos/one_bit_still.webp', style: 'pixels',
+    frames: 'img/logos/one_bit_frames.webp',
+    times: Array(6).fill([5000, 125, 125, 125, 125]).flat(),
+  },
   { name: 'split_channels', odds: 5, file: 'img/logos/split_channels.webp', style: 'pixels colors' },
-  { name: 'topo', odds: 5, file: 'img/logos/topo.webp', still: 'img/logos/topo_still.webp', style: 'pixels' },
+  {
+    // A band of light passes over, then a pause.
+    name: 'topo', odds: 5, file: 'img/logos/topo_still.webp', style: 'pixels',
+    frames: 'img/logos/topo_frames.webp',
+    times: [917, ...Array(26).fill(83), 2917],
+  },
 ];
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
@@ -325,9 +337,30 @@ async function setUpShows() {
   const nav = document.getElementById('shows');
   nav.append(makeShowLink('All', '#all'));
   for (const show of shows) nav.append(makeShowLink(show.name, `#show/${show.slug}`));
+
+  // Last in the row, Random plays one episode, chosen from all of them, and shows only that one.
+  // Pressing it again picks another.
+  let randomPick = null;
+  const randomLink = makeShowLink('Random', '#random');
+  randomLink.classList.add('random');
+  randomLink.addEventListener('click', (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;   // opening a new tab or window
+    const card = pickRandomCard();
+    randomPick = { name: 'Random', address: '#random', episodeKeys: new Set([card.dataset.feed]) };
+    openShow(randomPick);
+    card.querySelector('.show-play').click();   // the same as picking it by hand
+  });
+  nav.append(randomLink);
+
   nav.hidden = false;
 
   const openFromAddress = () => {
+    // Coming Back to Random shows the last pick again, without restarting it. If
+    // there is no pick yet (the page was just loaded), this opens every episode.
+    if (window.location.hash === '#random' && randomPick) {
+      openShow(randomPick);
+      return;
+    }
     const slug = decodeURIComponent(window.location.hash).replace(/^#show\//, '');
     openShow(shows.find((show) => show.slug === slug));
   };
@@ -341,6 +374,14 @@ function makeShowLink(name, address) {
   return link;
 }
 
+/* Any episode but the one that is playing. */
+function pickRandomCard() {
+  const cards = [...document.querySelectorAll('#archive .show')];
+  const others = cards.filter((card) => !card.classList.contains('playing'));
+  const choices = others.length > 0 ? others : cards;
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
 /* Show one show's episodes, or every episode if no show is given. */
 function openShow(show) {
   const cards = [...document.querySelectorAll('#archive .show')];
@@ -352,11 +393,12 @@ function openShow(show) {
   document.title = show ? `${show.name} | Rivers Rule Radio` : 'Rivers Rule Radio';
 
   const mixcloudLink = document.getElementById('show-mixcloud');
-  mixcloudLink.hidden = !show;
-  if (show) mixcloudLink.href = show.url;
+  const hasPlaylist = Boolean(show && show.url);   // Random has none
+  mixcloudLink.hidden = !hasPlaylist;
+  if (hasPlaylist) mixcloudLink.href = show.url;
 
   const nav = document.getElementById('shows');
-  const address = show ? `#show/${show.slug}` : '#all';
+  const address = show ? show.address || `#show/${show.slug}` : '#all';
   for (const link of nav.querySelectorAll('.show-link')) {
     if (link.getAttribute('href') === address) {
       link.setAttribute('aria-current', 'page');
@@ -530,6 +572,7 @@ function setUpFullMode() {
   const exitButton = document.getElementById('full-exit');
   const screenButton = document.getElementById('full-screen');
   const lookSwitch = document.getElementById('look');   // Grey / B/W / Color
+  const homeLink = document.getElementById('home');     // the logo
   let scrolledTo = 0;   // where the visitor was in the list, to put them back there
 
   function open() {
@@ -543,6 +586,7 @@ function setUpFullMode() {
     document.body.classList.add('full');
     fullMode.append(lookSwitch);   // the same switch, borrowed until Exit
     fullMode.hidden = false;
+    homeLink.removeAttribute('href');   // the logo is only a link on the main page
     window.scrollTo(0, 0);
     exitButton.focus();
   }
@@ -551,6 +595,7 @@ function setUpFullMode() {
     if (document.fullscreenElement) document.exitFullscreen();
     document.body.classList.remove('full');
     fullMode.hidden = true;
+    homeLink.setAttribute('href', '#all');
     document.querySelector('.archive-top').append(lookSwitch);
     window.scrollTo(0, scrolledTo);
     openButton.focus({ preventScroll: true });
@@ -699,15 +744,39 @@ function setUpBackground() {
 function setUpLogo() {
   const wanted = new URLSearchParams(window.location.search).get('logo');
   const logo = LOGOS.find((one) => one.name === wanted) || pickLogo();
-  const still = prefersNoMotion();
 
   const image = document.getElementById('logo');
-  if (logo.ripple && !still) {
-    image.addEventListener('load', () => rippleLogo(image), { once: true });
+  if (!prefersNoMotion()) {
+    image.addEventListener('load', () => {
+      if (!logo.frames) {
+        rippleLogo(image, image, [1000]);   // one frame, all the time
+        return;
+      }
+      const strip = new Image();
+      strip.onload = () => rippleLogo(image, strip, logo.times);
+      strip.src = logo.frames;
+    }, { once: true });
   }
-  image.src = still && logo.still ? logo.still : logo.file;
+  image.src = logo.file;
   image.className = `logo ${logo.style}`;
   image.hidden = false;
+}
+
+/* Clicking the logo goes home: every episode, at the top of the page. The link's
+   own address, #all, brings the episodes back (see "Shows"), and this does the
+   scrolling. The page doesn't reload, so the music keeps playing.
+
+   Full mode takes the address off the link, which makes it an ordinary picture. */
+function setUpHomeLink() {
+  const home = document.getElementById('home');
+  home.addEventListener('click', (event) => {
+    if (!home.hasAttribute('href')) {   // Full mode
+      event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;   // opening a new tab or window
+    window.scrollTo(0, 0);
+  });
 }
 
 /* Pick a logo by its odds: choose a number from 0 to 100, then count through the
@@ -720,8 +789,11 @@ function pickLogo() {
 
 /* Make the logo look like it is under water. This swaps the picture for a canvas,
    and redraws it 12 times a second, one row of pixels at a time, with each row
-   pushed a little to the left or right. */
-function rippleLogo(image) {
+   pushed a little to the left or right.
+
+   "strip" holds the frames, stacked top to bottom, and "times" says how long each
+   one lasts. When they have all been shown, it starts over. */
+function rippleLogo(image, strip, times) {
   const width = image.naturalWidth;
   const height = image.naturalHeight;
 
@@ -732,13 +804,26 @@ function rippleLogo(image) {
   canvas.setAttribute('aria-label', image.alt);
   const context = canvas.getContext('2d');
 
+  const loopLength = times.reduce((sum, time) => sum + time, 0);
+
+  function frameAt(seconds) {
+    let left = (seconds * 1000) % loopLength;
+    let frame = 0;
+    while (left >= times[frame]) {
+      left -= times[frame];
+      frame += 1;
+    }
+    return frame;
+  }
+
   function draw(seconds) {
+    const top = frameAt(seconds) * height;   // where this frame starts in the strip
     context.clearRect(0, 0, width, height);
     for (let row = 0; row < height; row++) {
       // Two waves, a slow wide one and a small one going the other way.
       const y = row / height;
       const push = Math.sin(y * 14 + seconds * 1.1) * 0.011 + Math.sin(y * 31 - seconds * 0.8) * 0.005;
-      context.drawImage(image, 0, row, width, 1, Math.round(push * width), row, width, 1);
+      context.drawImage(strip, 0, top + row, width, 1, Math.round(push * width), row, width, 1);
     }
   }
 
@@ -767,12 +852,14 @@ function rippleLogo(image) {
 
 const KAYAKER_PLACES = [
   {
-    // Crosses the whole window, in front of everything.
+    // Crosses the whole window, in front of everything. Half the time he goes
+    // right to left, and half the time left to right.
     className: 'kayak-window',
     moves: true,
     hasRoom: () => true,
     add: (kayaker) => {
       kayaker.style.top = `${randomBetween(15, 80)}%`;
+      if (Math.random() < 0.5) kayaker.classList.add('rightward');
       document.body.append(kayaker);
     },
   },
@@ -907,6 +994,7 @@ function makeWavyLine(text) {
 // index.html loads this file with "defer", so the page is ready by now.
 setUpBackground();
 setUpLogo();
+setUpHomeLink();
 setUpPlayer();
 setUpPlayButton();
 setUpFullMode();

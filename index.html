@@ -51,11 +51,14 @@
 
   <!-- The logo is the station's name, so it is also the page's main heading.
        "alt" is what screen readers say. There are several versions of the logo,
-       and app.js picks one at random on each visit. -->
+       and app.js picks one at random on each visit. It is also a link back to the
+       whole list of episodes, except in Full mode. -->
   <header class="masthead">
     <h1>
-      <img id="logo" alt="Rivers Rule Radio" class="logo" hidden>
-      <noscript><img src="img/logos/original.webp" alt="Rivers Rule Radio" class="logo"></noscript>
+      <a id="home" href="#all">
+        <img id="logo" alt="Rivers Rule Radio" class="logo" hidden>
+        <noscript><img src="img/logos/original.webp" alt="Rivers Rule Radio" class="logo"></noscript>
+      </a>
     </h1>
   </header>
 

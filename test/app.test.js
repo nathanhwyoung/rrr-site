@@ -227,7 +227,7 @@ test('each playlist becomes a show with its own page, and All brings everything 
     w.dispatchEvent(new w.Event('hashchange'));
   };
   const links = [...doc.querySelectorAll('#shows a')];
-  assert.deepStrictEqual(links.map((l) => l.textContent), ['All', 'ALPHA', 'ZETA']);
+  assert.deepStrictEqual(links.map((l) => l.textContent), ['All', 'ALPHA', 'ZETA', 'Random']);
   assert.strictEqual(doc.getElementById('shows').hidden, false);
   assert.strictEqual(visibleTitles(doc).length, 3);
 
@@ -249,10 +249,43 @@ test('each playlist becomes a show with its own page, and All brings everything 
   assert.strictEqual(doc.getElementById('show-mixcloud').hidden, true);
 });
 
+test('Random plays one episode and shows only that one, a new one each time', async () => {
+  const { w, doc } = page(withShows([ep(1), ep(2), ep(3)], { one: [ep(1).key] }));
+  await settle();
+  const visible = () => [...doc.querySelectorAll('#archive .show')].filter((card) => !card.hidden);
+  const random = doc.querySelector('.show-link.random');
+  const current = () => [...doc.querySelectorAll('.show-link[aria-current]')].map((link) => link.textContent);
+  const go = (address) => {   // page() holds the timers jsdom uses to announce this
+    w.location.hash = address;
+    w.dispatchEvent(new w.Event('hashchange'));
+  };
+  let last = null;
+  for (let i = 0; i < 10; i++) {
+    random.click();
+    await settle();
+    assert.strictEqual(visible().length, 1);
+    const [card] = visible();
+    assert.ok(card.classList.contains('playing'));
+    assert.ok(doc.getElementById('deck-frame').src.endsWith(encodeURIComponent(card.dataset.feed)));
+    assert.notStrictEqual(card, last, 'never the same one twice in a row');
+    last = card;
+  }
+  assert.deepStrictEqual(current(), ['Random']);
+  assert.strictEqual(doc.getElementById('show-mixcloud').hidden, true);
+  const { src } = doc.getElementById('deck-frame');
+
+  go('#all');
+  assert.strictEqual(visible().length, 3);
+  assert.deepStrictEqual(current(), ['All']);
+  go('#random');
+  assert.deepStrictEqual(visible(), [last], 'going back shows the last pick');
+  assert.strictEqual(doc.getElementById('deck-frame').src, src, 'and it keeps playing');
+});
+
 test('playlists that are empty, broken, or of other stations are left out', async () => {
   const { doc } = page(withShows([ep(1)], { good: [key(1)], empty: [], broken: 'broken', favorites: ['/someone_else/mix/'] }));
   await settle();
-  assert.deepStrictEqual([...doc.querySelectorAll('#shows a')].map((l) => l.textContent), ['All', 'GOOD']);
+  assert.deepStrictEqual([...doc.querySelectorAll('#shows a')].map((l) => l.textContent), ['All', 'GOOD', 'Random']);
 });
 
 test('without any shows, the episode list works as before', async () => {
@@ -338,6 +371,17 @@ test('the kayaker is not there at first, comes once, leaves, and waits longer ne
   assert.ok(waits()[1].minutes >= 30 && waits()[1].minutes <= 60);
 });
 
+test('the kayaker crosses in either direction', async () => {
+  for (const [random, rightward] of [[0.1, true], [0.9, false]]) {
+    const { w, doc } = page(() => ok({ data: [] }), { random });
+    await settle();
+    Object.defineProperty(doc, 'hidden', { value: false });
+    w.waits.find((wait) => wait.run.name === 'sendKayaker').run();
+    const kayaker = doc.querySelector('.kayak-window');   // the only place with room in jsdom
+    assert.strictEqual(kayaker.classList.contains('rightward'), rightward);
+  }
+});
+
 const lineWaits = (w) => w.waits.filter((wait) => wait.run.name === 'sendLine');
 
 test('each line has its own odds', async () => {
@@ -406,7 +450,7 @@ test('each visit gets one of the logos, and still ones for people who avoid moti
   assert.strictEqual(LOGOS[0].odds, 80, 'the original comes 4 times out of 5');
   let before = 0;
   for (const logo of LOGOS) {
-    for (const file of [logo.file, logo.still].filter(Boolean)) assert.ok(fs.existsSync(path.join(ROOT, file)), file);
+    for (const file of [logo.file, logo.frames].filter(Boolean)) assert.ok(fs.existsSync(path.join(ROOT, file)), file);
 
     const byChance = page(none, { random: (before + logo.odds / 2) / 100 }).doc.getElementById('logo');
     assert.strictEqual(byChance.getAttribute('src'), logo.file);
@@ -414,7 +458,7 @@ test('each visit gets one of the logos, and still ones for people who avoid moti
     before += logo.odds;
 
     const still = page(none, { search: `?logo=${logo.name}`, still: true }).doc.getElementById('logo');
-    assert.strictEqual(still.getAttribute('src'), logo.still || logo.file);
+    assert.strictEqual(still.getAttribute('src'), logo.file);
   }
 });
 
@@ -422,6 +466,37 @@ test('the logo is the one main heading, and says the name', () => {
   const headings = new JSDOM(HTML).window.document.querySelectorAll('h1');
   assert.strictEqual(headings.length, 1);
   assert.strictEqual(headings[0].querySelector('img').alt, 'Rivers Rule Radio');
+});
+
+test('the logo goes home without stopping the music, but not in Full mode', async () => {
+  const { w, doc } = page(withShows([ep(1), ep(2)], { one: [ep(1).key] }));
+  const scrolls = [];
+  w.scrollTo = (x, y) => scrolls.push(y);
+  await settle();
+  const announce = () => w.dispatchEvent(new w.Event('hashchange'));   // page() holds jsdom's timers
+  const logo = doc.getElementById('logo');
+  doc.querySelector('.show-play').click();
+  const { src } = doc.getElementById('deck-frame');
+  w.location.hash = '#show/one'; announce();
+  assert.strictEqual(visibleTitles(doc).length, 1);
+
+  doc.getElementById('full-open').click();
+  scrolls.length = 0;
+  logo.click();
+  await settle();   // jsdom follows a link a moment after the click
+  announce();
+  assert.strictEqual(w.location.hash, '#show/one', 'nothing happens in Full mode');
+  assert.deepStrictEqual(scrolls, []);
+  doc.getElementById('full-exit').click();
+  scrolls.length = 0;
+
+  logo.click();
+  await settle();   // jsdom follows a link a moment after the click
+  announce();
+  assert.strictEqual(w.location.hash, '#all');
+  assert.strictEqual(visibleTitles(doc).length, 2);
+  assert.deepStrictEqual(scrolls, [0], 'to the top');
+  assert.strictEqual(doc.getElementById('deck-frame').src, src, 'the music keeps going');
 });
 
 test('Full mode shows what is playing, and never reloads the player', async () => {

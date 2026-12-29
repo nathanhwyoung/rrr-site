@@ -216,9 +216,9 @@ body {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: url("tiles/old_melt_grey.webp");
+  background-image: url("tiles/drift_3_bw.webp");
   background-repeat: repeat;
-  opacity: .289;
+  opacity: .253;
   filter: grayscale(1);
   pointer-events: none;
 }
@@ -226,7 +226,7 @@ body {
 /* For people whose device is set to avoid motion: the same picture, still.
    app.js does the same for the tile it picks. */
 @media (prefers-reduced-motion: reduce) {
-  .ground { background-image: url("tiles/still/old_melt_grey.webp"); }
+  .ground { background-image: url("tiles/still/drift_3_bw.webp"); }
 }
 
 
@@ -238,17 +238,28 @@ body {
 /* The space for the logo. It is always the same, so the page doesn't jump when
    the picture arrives. */
 .masthead h1 {
+  width: 216px;
+  height: 216px;
+  margin: 0 auto;
+}
+
+/* The link around the logo fills that space. */
+#home {
   display: grid;
   place-content: center;   /* the picture is bigger than this space, so it sticks out evenly all around */
   grid-template-columns: 100%;
   justify-items: center;
-  width: 240px;
-  height: 240px;
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+}
+
+#home:focus-visible {
+  outline: 2px solid var(--rec);
+  outline-offset: 2px;
 }
 
 @media (min-width: 640px) {
-  .masthead h1 { width: 315px; height: 315px; }
+  .masthead h1 { width: 284px; height: 284px; }
 }
 
 /* The pictures have an empty edge around the letters, which gives them room to
@@ -272,10 +283,9 @@ body {
   .logo.colors { animation: none; }
 }
 
-/* In Grey, the balloon logo and the background are both pale, so a soft shadow
-   lifts the letters off it. The blocky versions are strong enough without it. The
+/* A soft shadow lifts the balloon logo off the background. The blocky versions are strong enough without it. The
    numbers are: sideways, down, blur, and how dark (0 to 1). */
-.look-grey .logo.smooth {
+.logo.smooth {
   filter: drop-shadow(0 5px 7px rgb(0 0 0 / .55));
 }
 
@@ -510,6 +520,19 @@ body {
 .show-link[aria-current] {
   background-color: var(--ink);
   color: #fff;
+}
+
+/* Random blinks between black and white, one second each, until it is picked. Then
+   it looks like any other open show. */
+.show-link.random:not([aria-current]) { animation: blink 2s step-end infinite; }
+
+@keyframes blink {
+  0% { background-color: var(--ink); color: #fff; }
+  50% { background-color: #fff; color: var(--ink); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .show-link.random:not([aria-current]) { animation: none; }
 }
 
 .show-link:focus-visible {
@@ -749,7 +772,7 @@ body {
   pointer-events: none;   /* clicks go through him to whatever is behind */
 }
 
-/* Here he paddles past. He faces left, so he goes right to left. */
+/* Here he paddles past. The picture faces left, so he goes right to left. */
 .kayak-window {
   position: fixed;
   z-index: 30;   /* in front of everything, even the player */
@@ -759,6 +782,13 @@ body {
 @keyframes paddle-past {
   from { left: 100%; }
   to { left: -150px; }
+}
+
+/* Half the time app.js adds this too: the picture is flipped to face right, and
+   the same trip runs backwards, left to right. */
+.kayak-window.rightward {
+  transform: scaleX(-1);
+  animation-direction: reverse;
 }
 
 /* Two places where he floats on the edge of a box, just for a few seconds. */
@@ -921,10 +951,10 @@ body {
 
 .full .masthead { padding: 0; }
 
-/* As big as fits, up to 460px. */
+/* As big as fits, up to 414px. */
 .full .masthead h1 {
-  width: min(72vw, 52vh, 460px);
-  height: min(72vw, 52vh, 460px);
+  width: min(65vw, 47vh, 414px);
+  height: min(65vw, 47vh, 414px);
 }
 
 .full-mode { max-width: 100%; }
