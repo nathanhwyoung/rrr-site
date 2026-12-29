@@ -144,6 +144,10 @@ body {
   max-width: 72rem;
   margin: 0 auto;
   padding: 0 16px 64px;
+  /* On an iPhone held sideways, stay clear of the camera notch. "safe-area" is how
+     much the device needs left free on that side; it is 0 on most screens. */
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 
 /* Small, spaced-out capitals, used for labels. */
@@ -942,10 +946,11 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* "safe-area" leaves room for the clock and the home bar on an iPad. */
 .full-buttons {
   position: fixed;
-  top: 12px;
-  right: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
   display: flex;
   gap: 8px;
 }
@@ -953,8 +958,8 @@ body {
 /* The Grey / B/W / Color switch: top left, across from the buttons. */
 .full-mode .look {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
   margin: 0;
 }
 
@@ -962,7 +967,7 @@ body {
 @media (max-width: 559px) {
   .full-mode .look {
     top: auto;
-    bottom: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     left: 50%;
     transform: translateX(-50%);
   }
@@ -981,7 +986,7 @@ body {
    Grey / B/W / Color switch. */
 .full-tiles {
   position: fixed;
-  bottom: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -990,16 +995,16 @@ body {
 }
 
 @media (max-width: 559px) {
-  .full-tiles { bottom: 64px; }
+  .full-tiles { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* In a short, wide window they would cover the title, so they go top left, under
    the switch. */
 @media (min-width: 560px) and (max-height: 700px) {
   .full-tiles {
-    top: 60px;
+    top: calc(60px + env(safe-area-inset-top, 0px));
     bottom: auto;
-    left: 12px;
+    left: calc(12px + env(safe-area-inset-left, 0px));
     transform: none;
   }
 }
