@@ -943,7 +943,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 40px;   /* between the logo and the show info */
   min-height: 100vh;
   min-height: 100dvh;   /* leaves out the browser's own bars, where they cover the page */
   padding-block: min(64px, 6vh);   /* less in a short window */
@@ -951,10 +951,10 @@ body {
 
 .full .masthead { padding: 0; }
 
-/* As big as fits, up to 414px. */
+/* As big as fits, up to 336px. */
 .full .masthead h1 {
-  width: min(65vw, 47vh, 414px);
-  height: min(65vw, 47vh, 414px);
+  width: min(52vw, 38vh, 336px);
+  height: min(52vw, 38vh, 336px);
 }
 
 .full-mode { max-width: 100%; }
@@ -967,6 +967,7 @@ body {
 }
 
 .full-title {
+  margin-bottom: 8px;   /* between the title and the date */
   font-family: var(--f-title);
   font-weight: 700;
   font-style: italic;

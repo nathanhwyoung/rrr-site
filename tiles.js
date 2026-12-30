@@ -67,4 +67,8 @@ const TILES = [
   { name: 'old_scanline_3', greyOpacity: 0.241 },
   { name: 'macaw_5', greyOpacity: 0.32 },
   { name: 'moon_9', greyOpacity: 0.202 },
+  { name: 'teeth_4', greyOpacity: 0.275 },
+  { name: 'mercury_5', greyOpacity: 0.295 },
+  { name: 'flames_6', greyOpacity: 0.234 },
+  { name: 'moire_6', greyOpacity: 0.296 },
 ];
