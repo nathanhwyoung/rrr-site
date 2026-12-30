@@ -142,6 +142,16 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+/* Tell GoatCounter, the visit counter, about something besides the visit itself.
+   index.html loads it. If it is blocked or broken, the site carries on without it. */
+function countVisit(details) {
+  try {
+    if (window.goatcounter && window.goatcounter.count) window.goatcounter.count(details);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 
 /* ---- Episodes: get them from Mixcloud ------------------------------------ */
 
@@ -361,7 +371,9 @@ async function setUpShows() {
       return;
     }
     const slug = decodeURIComponent(window.location.hash).replace(/^#show\//, '');
-    openShow(shows.find((show) => show.slug === slug));
+    const show = shows.find((each) => each.slug === slug);
+    openShow(show);
+    if (show) countVisit({ path: `/show/${show.slug}`, title: show.name });
   };
   window.addEventListener('hashchange', openFromAddress);   // a button, or the Back button
   openFromAddress();
@@ -435,6 +447,14 @@ function setUpPlayer() {
     fullButton.hidden = false;
     document.getElementById('full-play').hidden = true;   // back once the new player is ready
     showDescription(card);
+
+    // Mixcloud's name for an episode looks like /RiversRuleRadio/episode-name/
+    const episodeName = card.dataset.feed.split('/').filter(Boolean).pop();
+    countVisit({
+      path: `play/${episodeName}`,
+      title: card.querySelector('.show-play').textContent,
+      event: true,
+    });
   }
 
   function stop() {

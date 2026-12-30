@@ -282,6 +282,38 @@ test('Random plays one episode and shows only that one, a new one each time', as
   assert.strictEqual(doc.getElementById('deck-frame').src, src, 'and it keeps playing');
 });
 
+test('the visit counter hears about shows opened and episodes played', async () => {
+  const { w, doc } = page(withShows([ep(1), ep(2)], { alpha: [key(1)] }), { search: '#show/alpha' });
+  const counted = [];
+  w.goatcounter = { count: (details) => counted.push({ ...details }) };
+  await settle();
+  const alpha = { path: '/show/alpha', title: 'ALPHA' };
+  assert.deepStrictEqual(counted, [alpha], 'arriving straight at a show');
+
+  const go = (address) => {
+    w.location.hash = address;
+    w.dispatchEvent(new w.Event('hashchange'));
+  };
+  go('#all');
+  assert.strictEqual(counted.length, 1, 'All is not a show');
+  go('#show/alpha');
+  assert.deepStrictEqual(counted.slice(1), [alpha]);
+
+  doc.querySelectorAll('.show-play')[1].click();
+  assert.deepStrictEqual(counted.slice(2), [{ path: 'play/ep-2', title: 'Episode 2', event: true }]);
+  doc.querySelector('.show-link.random').click();
+  assert.deepStrictEqual(counted.slice(3), [{ path: 'play/ep-1', title: 'Episode 1', event: true }], 'Random counts once');
+});
+
+test('episodes still play if the visit counter is broken', async () => {
+  const { w, doc } = page(() => ok({ data: [ep(1)] }));
+  w.console.error = () => {};
+  w.goatcounter = { count: () => { throw new Error('storage is blocked'); } };
+  await settle();
+  doc.querySelector('.show-play').click();
+  assert.ok(doc.getElementById('deck-frame').src.endsWith(encodeURIComponent(key(1))));
+});
+
 test('playlists that are empty, broken, or of other stations are left out', async () => {
   const { doc } = page(withShows([ep(1)], { good: [key(1)], empty: [], broken: 'broken', favorites: ['/someone_else/mix/'] }));
   await settle();
