@@ -72,4 +72,8 @@ const TILES = [
   { name: 'flames_6', greyOpacity: 0.234 },
   { name: 'moire_6', greyOpacity: 0.296 },
   { name: 'swifts_2', greyOpacity: 0.35 },
+  { name: 'gossamer_5', greyOpacity: 0.211 },
+  { name: 'salt_2', greyOpacity: 0.197 },
+  { name: 'cherryfall_10', greyOpacity: 0.27 },
+  { name: 'smoulder_4', greyOpacity: 0.222 },
 ];
