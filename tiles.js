@@ -21,7 +21,7 @@ const TILES = [
   { name: 'shoal_3', greyOpacity: 0.333 },
   { name: 'static', greyOpacity: 0.27 },
   { name: 'veil_2', greyOpacity: 0.42 },
-  { name: 'weft_7', greyOpacity: 0.309 },
+  { name: 'weft_8', greyOpacity: 0.309 },
   { name: 'squiggle_3', greyOpacity: 0.373 },
   { name: 'signals_3', greyOpacity: 0.19 },
   { name: 'flare_3', greyOpacity: 0.42 },
