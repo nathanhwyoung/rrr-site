@@ -341,7 +341,7 @@ test('the background is one tile from the list, at its own opacity', async () =>
   const { w, doc } = page(() => ok({ data: [] }));
   await settle();
   const ground = doc.getElementById('ground');
-  const tile = w.RRR.TILES.find((t) => ground.style.backgroundImage.includes(w.RRR.tileFile(t, 'grey')));
+  const tile = w.RRR.TILES.find((t) => ground.style.backgroundImage.includes(w.RRR.tileFile(t)));
   assert.ok(tile, 'the tile is in the list');
   assert.strictEqual(ground.style.opacity, String(tile.greyOpacity));
 });
@@ -350,37 +350,39 @@ test('with motion turned off, the tile is a still one', async () => {
   const { w, doc } = page(() => ok({ data: [] }), { still: true });
   await settle();
   const image = doc.getElementById('ground').style.backgroundImage;
-  assert.ok(w.RRR.TILES.some((t) => image.includes(w.RRR.tileFile(t, 'grey', true))), image);
-  for (const t of w.RRR.TILES) for (const look of ['grey', 'bw', 'color']) {
-    assert.ok(fs.existsSync(path.join(ROOT, w.RRR.tileFile(t, look, true))), t.name);
-  }
+  assert.ok(w.RRR.TILES.some((t) => image.includes(w.RRR.tileFile(t, true))), image);
+  for (const t of w.RRR.TILES) assert.ok(fs.existsSync(path.join(ROOT, w.RRR.tileFile(t, true))), t.name);
 });
 
-test('every tile has a picture for all three looks, and no picture is left over', () => {
+test('every tile has a picture and its Grey numbers, and no picture is left over', () => {
   const { w } = page(() => ok({ data: [] }));
   const wanted = new Set();
   for (const tile of w.RRR.TILES) {
     assert.ok(tile.greyOpacity > 0 && tile.greyOpacity < 1, tile.name);
-    for (const look of ['grey', 'bw', 'color']) wanted.add(w.RRR.tileFile(tile, look));
+    assert.ok(tile.greyBrightness > 0 && tile.greyContrast > 0, tile.name);
+    wanted.add(w.RRR.tileFile(tile));
   }
   const there = fs.readdirSync(path.join(ROOT, 'tiles')).filter((f) => f.endsWith('.webp')).map((f) => 'tiles/' + f);
   assert.deepStrictEqual([...wanted].sort(), there.sort());
 });
 
-test('starts grey; the switch goes to B/W, color and back on the same tile', async () => {
+test('starts grey; the switch goes to color and back without changing the picture', async () => {
   const { w, doc } = page(() => ok({ data: [] }));
   await settle();
   const ground = doc.getElementById('ground');
   const radio = (look) => doc.querySelector(`#look [value="${look}"]`);
-  const shows = (tile, look) => ground.style.backgroundImage.includes(w.RRR.tileFile(tile, look));
   assert.strictEqual(doc.getElementById('look').hidden, false);
   assert.ok(radio('grey').checked);
   assert.strictEqual(doc.documentElement.className, 'look-grey');
-  const tile = w.RRR.TILES.find((t) => shows(t, 'grey'));
-  for (const [look, opacity] of [['bw', 1], ['color', 1], ['grey', tile.greyOpacity]]) {
+  const tile = w.RRR.TILES.find((t) => ground.style.backgroundImage.includes(w.RRR.tileFile(t)));
+  const picture = ground.style.backgroundImage;
+  const grey = `grayscale(1) brightness(${tile.greyBrightness}) contrast(${tile.greyContrast})`;
+  assert.strictEqual(ground.style.filter, grey);
+  for (const [look, opacity, filter] of [['color', 1, 'none'], ['grey', tile.greyOpacity, grey]]) {
     radio(look).click();
     assert.strictEqual(doc.documentElement.className, 'look-' + look);
-    assert.ok(shows(tile, look), look);
+    assert.strictEqual(ground.style.backgroundImage, picture, look);
+    assert.strictEqual(ground.style.filter, filter);
     assert.strictEqual(ground.style.opacity, String(opacity));
   }
 });

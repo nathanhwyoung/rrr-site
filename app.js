@@ -590,7 +590,7 @@ function setUpFullMode() {
   const openButton = document.getElementById('full-open');
   const exitButton = document.getElementById('full-exit');
   const screenButton = document.getElementById('full-screen');
-  const lookSwitch = document.getElementById('look');   // Grey / B/W / Color
+  const lookSwitch = document.getElementById('look');   // Grey / Color
   const homeLink = document.getElementById('home');     // the logo
   let scrolledTo = 0;   // where the visitor was in the list, to put them back there
 
@@ -647,15 +647,18 @@ function setUpFullMode() {
 }
 
 
-/* ---- The background, and the Grey / B/W / Color switch ------------------- */
+/* ---- The background, and the Grey / Color switch ------------------------- */
 
-/* The image file for a tile in one of the three looks. tiles.js explains how
-   the files are named. "still" asks for the version that doesn't move. */
-function tileFile(tile, look, still) {
-  const folder = still ? 'tiles/still' : 'tiles';
-  if (look === 'color') return `${folder}/${tile.name}.webp`;
-  if (look === 'grey' && tile.hasOwnGrey) return `${folder}/${tile.name}_grey.webp`;
-  return `${folder}/${tile.name}_bw.webp`;
+/* The picture file for a tile. "still" asks for the version that doesn't move.
+   Grey and Color share it, so it plays on when the visitor switches. */
+function tileFile(tile, still) {
+  return `${still ? 'tiles/still' : 'tiles'}/${tile.name}.webp`;
+}
+
+/* What turns a tile's color picture into its Grey one. tiles.js explains the
+   numbers. */
+function greyFilter(tile) {
+  return `grayscale(1) brightness(${tile.greyBrightness}) contrast(${tile.greyContrast})`;
 }
 
 /* True if the visitor's device is set to avoid motion ("Reduce Motion" on an
@@ -683,7 +686,7 @@ function setUpBackground() {
   // it only changes if the visitor changes it, in Full mode.
   const tiles = shuffled(TILES);
   let position = 0;
-  let look = 'grey';   // or 'bw' or 'color'
+  let look = 'grey';   // or 'color'
 
   // Visitors who avoid motion get the same tiles, holding still.
   const still = prefersNoMotion();
@@ -695,9 +698,10 @@ function setUpBackground() {
   }
 
   function draw() {
-    // Grey is faint, so the page is easy to read. The other two are full strength.
-    ground.style.backgroundImage = `url("${tileFile(tileAt(0), look, still)}")`;
-    ground.style.opacity = look === 'grey' ? tileAt(0).greyOpacity : 1;
+    const tile = tileAt(0);
+    ground.style.backgroundImage = `url("${tileFile(tile, still)}")`;
+    ground.style.filter = look === 'grey' ? greyFilter(tile) : 'none';
+    ground.style.opacity = look === 'grey' ? tile.greyOpacity : 1;
   }
 
   /* The switch changes the tile's look, not the tile. */
@@ -715,7 +719,7 @@ function setUpBackground() {
       picture.onload = whenReady;
       picture.onerror = whenReady;
     }
-    picture.src = tileFile(tile, look, still);
+    picture.src = tileFile(tile, still);
   }
 
   /* Go to another tile: 1 is the next one, -1 the one before. The old tile stays
@@ -735,7 +739,7 @@ function setUpBackground() {
   document.getElementById('full-open').addEventListener('click', () => fetchTile(tileAt(1)));
 
   // The left and right arrow keys, in Full mode only. preventDefault keeps them
-  // from also moving the Grey / B/W / Color switch, which still has up and down.
+  // from also moving the Grey / Color switch, which still has up and down.
   document.addEventListener('keydown', (event) => {
     if (!document.body.classList.contains('full')) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;   // the browser's own shortcuts

@@ -9,7 +9,7 @@
     index.html   the page itself
     site.css     how it looks
     app.js       gets the episodes from Mixcloud, runs the player and the
-                 Grey / B/W / Color switch
+                 Grey / Color switch
     tiles.js     the list of animated backgrounds
     tiles/       the background images
     img/, gifs/, fonts/
@@ -120,10 +120,9 @@
         <a id="show-mixcloud" class="show-meta" target="_blank" rel="noopener" hidden>mixcloud &rarr;</a>
       </div>
 
-      <!-- The Grey / B/W / Color switch. Hidden until app.js is running, because it does nothing without it. -->
+      <!-- The Grey / Color switch. Hidden until app.js is running, because it does nothing without it. -->
       <div id="look" class="look frame-sm" role="radiogroup" aria-label="Page color" hidden>
         <label><input type="radio" name="look" value="grey" autocomplete="off" checked><span>Grey</span></label>
-        <label><input type="radio" name="look" value="bw" autocomplete="off"><span>B/W</span></label>
         <label><input type="radio" name="look" value="color" autocomplete="off"><span>Color</span></label>
       </div>
     </div>

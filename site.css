@@ -2,7 +2,7 @@
 
    The main idea: the page itself is black, white and grey, and the color comes
    from the station: the episode covers, the logo, and one red that marks what
-   is playing. That is how every visit starts. The Grey / B/W / Color switch
+   is playing. That is how every visit starts. The Grey / Color switch
    lets a visitor change it.
 
    In this file, top to bottom:
@@ -13,7 +13,7 @@
      5. Background
      6. Top of the page
      7. Player
-     8. Grey / B/W / Color switch
+     8. Grey / Color switch
      9. Episodes
     10. Footer
     11. The kayaker
@@ -180,22 +180,6 @@ body {
   border-image: url("img/frame-small.svg") 8 repeat;
 }
 
-/* In Grey, a box's white stops at the inside edge of its border, so the
-   background shows between the dashes. The other two looks have a much stronger
-   background, so there the white goes all the way out, to keep the dashes clear. */
-.look-grey .frame,
-.look-grey .frame-sm {
-  background-clip: padding-box;
-}
-
-/* Two exceptions, filled in to the outside edge. The player, once it is stuck to
-   the top, or the episodes sliding under it would show through its border. And
-   the card being pointed at, or its dashes, which turn white, would disappear. */
-.look-grey .deck.stuck,
-.look-grey .show:hover {
-  background-clip: border-box;
-}
-
 /* A line of dashes above and below, for the footer. */
 .rule {
   padding-block: 12px;
@@ -209,24 +193,24 @@ body {
 /* ==== 5. Background ========================================================
 
    One small animated picture, repeated to fill the window. It stays still
-   while the page scrolls over it. app.js picks the picture and how faint it
-   is; the two values here are only used if JavaScript is turned off. */
+   while the page scrolls over it. app.js picks the picture and how it turns
+   grey; the values here are only used if JavaScript is turned off. */
 
 .ground {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: url("tiles/drift_3_bw.webp");
+  background-image: url("tiles/drift_3.webp");
   background-repeat: repeat;
-  opacity: .253;
-  filter: grayscale(1);
+  opacity: 0.925;
+  filter: grayscale(1) brightness(1.288) contrast(10.875);
   pointer-events: none;
 }
 
 /* For people whose device is set to avoid motion: the same picture, still.
    app.js does the same for the tile it picks. */
 @media (prefers-reduced-motion: reduce) {
-  .ground { background-image: url("tiles/still/drift_3_bw.webp"); }
+  .ground { background-image: url("tiles/still/drift_3.webp"); }
 }
 
 
@@ -376,7 +360,7 @@ body {
 }
 
 
-/* ==== 8. Grey / B/W / Color switch =========================================
+/* ==== 8. Grey / Color switch ===============================================
 
    These are ordinary radio buttons. The round dots are invisible, stretched
    over the words so they can still be clicked, and typed [ ] and [x] marks are
@@ -438,7 +422,7 @@ body {
 
 /* ---- What the switch changes ----
 
-   app.js puts the class look-grey, look-bw or look-color on the page. Grey is
+   app.js puts the class look-grey or look-color on the page. Grey is
    what most of this file describes. */
 
 /* Color: everything that was turned grey gets its own colors back. */
@@ -986,7 +970,7 @@ body {
   gap: 8px;
 }
 
-/* The Grey / B/W / Color switch: top left, across from the buttons. */
+/* The Grey / Color switch: top left, across from the buttons. */
 .full-mode .look {
   position: fixed;
   top: calc(12px + env(safe-area-inset-top, 0px));
@@ -1014,7 +998,7 @@ body {
 }
 
 /* The background arrows: bottom center. In a narrow window, above the
-   Grey / B/W / Color switch. */
+   Grey / Color switch. */
 .full-tiles {
   position: fixed;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
